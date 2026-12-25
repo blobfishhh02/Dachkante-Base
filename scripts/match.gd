@@ -21,7 +21,7 @@ const Characters := preload("res://scripts/characters.gd")
 
 const PORT := 24545
 const MAX_PLAYERS := 4
-const VERSION := 4
+const VERSION := 5
 const HEALTH := 100
 const RESPAWN_TIME := 2.5
 const SCORE_LIMIT := 5000     # Punkte zum Gewinnen
@@ -52,8 +52,8 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(func(_id): pass)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func(): leave("Verbindung fehlgeschlagen. Stimmt die Adresse?"))
-	multiplayer.server_disconnected.connect(func(): leave("Der Host hat das Spiel beendet."))
+	multiplayer.connection_failed.connect(func(): leave("Connection failed. Is the address right?"))
+	multiplayer.server_disconnected.connect(func(): leave("The host closed the game."))
 	weapons.hit.connect(claim_hit)
 
 
@@ -63,14 +63,14 @@ func my_id() -> int:
 
 func _my_info() -> Dictionary:
 	var name: String = str(Settings.values.player_name).strip_edges().left(16)
-	return {"name": name if name else "Spieler",
+	return {"name": name if name else "Player",
 		"skins": Skins.KEYS.map(func(k): return Settings.values[k]), "figur": Settings.values.figur}
 
 
 func host(port := PORT) -> String:
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_server(port, MAX_PLAYERS - 1) != OK:
-		return "Hosten geht nicht: Port %d ist schon belegt." % port
+		return "Can't host: port %d is already in use." % port
 	multiplayer.multiplayer_peer = peer
 	online = true
 	roster.clear()
@@ -83,7 +83,7 @@ func host(port := PORT) -> String:
 func join(address: String, port := PORT) -> String:
 	var peer := ENetMultiplayerPeer.new()
 	if address.strip_edges() == "" or peer.create_client(address.strip_edges(), port) != OK:
-		return "Diese Adresse geht nicht."
+		return "That address doesn't work."
 	multiplayer.multiplayer_peer = peer
 	online = true
 	roster.clear()
@@ -140,11 +140,11 @@ func _hello(info: Dictionary, version: int) -> void:
 		multiplayer.multiplayer_peer.disconnect_peer(id)
 		return
 	var look := _clean_look(info)
-	look.name = str(info.get("name", "Spieler")).left(16)
+	look.name = str(info.get("name", "Player")).left(16)
 	_add_to_roster(id, look)
 	_use_map.rpc_id(id, map)      # zuerst die Map, dann die Plaetze darauf
 	_roster.rpc(roster)
-	notice.emit("%s ist beigetreten" % roster[id].name)
+	notice.emit("%s joined" % roster[id].name)
 	_spawn.rpc(id, _pick_spawn(id))
 	for other in roster:          # dem Neuen zeigen, wo die anderen stehen
 		if other != id:
@@ -222,7 +222,7 @@ func _sync_avatars() -> void:
 func _on_peer_left(id: int) -> void:
 	if not online or not multiplayer.is_server() or not roster.has(id):
 		return
-	notice.emit("%s hat das Spiel verlassen" % roster[id].name)
+	notice.emit("%s left the game" % roster[id].name)
 	roster.erase(id)
 	_respawns.erase(id)
 	_sync_avatars()

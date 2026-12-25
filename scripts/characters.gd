@@ -5,10 +5,10 @@ extends RefCounted
 const LIST := [
 	["Astronaut", "astronaut", "eef0f5", "c9ced8", "fa7f14", "474f5c", 0.0],
 	["Hacker", "hacker", "1d1f25", "101216", "33ff59", "101216", 0.0],
-	["Pinguin", "pinguin", "14141a", "f2f2ee", "14141a", "14141a", 0.0],
-	["Roboter", "roboter", "9ea8b8", "474f5c", "1ae6f2", "474f5c", 0.85],
+	["Penguin", "pinguin", "14141a", "f2f2ee", "14141a", "14141a", 0.0],
+	["Robot", "roboter", "9ea8b8", "474f5c", "1ae6f2", "474f5c", 0.85],
 	["Ninja", "ninja", "1a1c2b", "d91a1f", "d91a1f", "14151f", 0.0],
-	["Wissenschaftler", "wissenschaftler", "f2f4f8", "dde0e8", "f2f4f8", "387aeb", 0.0],
+	["Scientist", "wissenschaftler", "f2f4f8", "dde0e8", "f2f4f8", "387aeb", 0.0],
 ]
 const PARTS := ["arm_sleeve", "arm_cuff", "arm_trim", "arm_glove"]
 

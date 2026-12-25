@@ -16,8 +16,8 @@ const WINDOW_MIN := 3.5       # ... aber nie weniger als das
 const BANK_TIME := 1.2        # Einzelspieler: so lange ruhig am Boden, dann gutgeschrieben
 const HOLD_TIME := 3.5        # Mehrspieler: so viel Zeit bleibt am Boden fuer den Kill
 ## Zuschlaege fuer besondere Kills.
-const KILL_BONUS := {"Kopfschuss": 60, "aus der Luft": 60, "360": 150, "No-Scope": 100,
-	"Quickscope": 100, "von hinten": 60, "Stich": 30}
+const KILL_BONUS := {"Headshot": 60, "Airborne": 60, "360": 150, "No-Scope": 100,
+	"Quickscope": 100, "Backstab": 60, "Stab": 30}
 
 var player: Player
 var game: Node

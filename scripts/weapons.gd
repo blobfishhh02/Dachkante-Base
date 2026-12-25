@@ -12,7 +12,7 @@ const Sounds := preload("res://scripts/sounds.gd")
 
 enum { HOOK, PISTOL, SNIPER, KNIFE }
 
-const NAMES := ["Haken", "Desert Eagle", "Sniper", "Messer"]
+const NAMES := ["Hook", "Desert Eagle", "Sniper", "Knife"]
 const DATA := {
 	PISTOL: {"model": "pistole", "body": 55, "head": 55, "ammo": 7, "interval": 0.27, "reload": 1.8, "draw": 0.3,
 		"pos": Vector3(0.18, -0.19, -0.45), "kick": 1.0},
@@ -243,9 +243,9 @@ func trace(from: Vector3, dir: Vector3, length: float) -> Dictionary:
 func tags(head: bool) -> Array:
 	var result := []
 	if head:
-		result.append("Kopfschuss")
+		result.append("Headshot")
 	if not player.is_on_floor():
-		result.append("aus der Luft")
+		result.append("Airborne")
 		if absf(_air_turn) > TAU * 0.92:
 			result.append("360")
 	if slot == SNIPER:
@@ -274,9 +274,9 @@ func _stab(heavy: bool) -> void:
 			var back: bool = result.collider.get_parent().is_behind(player.global_position)
 			var info := tags(false)
 			if back:
-				info.append("von hinten")
+				info.append("Backstab")
 			elif heavy:
-				info.append("Stich")
+				info.append("Stab")
 			hit.emit(result.collider.get_meta("peer"), false, info)
 			return
 		elif result and result.collider.has_meta("ziel"):
@@ -287,7 +287,7 @@ func _stab(heavy: bool) -> void:
 ## Schaden, den ein Treffer anrichtet (entscheidet der Host).
 static func damage(weapon: int, head: bool, info: Array) -> int:
 	if weapon == KNIFE:
-		return BACKSTAB_DAMAGE if "von hinten" in info else (HEAVY_DAMAGE if "Stich" in info else DATA[KNIFE].body)
+		return BACKSTAB_DAMAGE if "Backstab" in info else (HEAVY_DAMAGE if "Stab" in info else DATA[KNIFE].body)
 	return DATA[weapon].head if head else DATA[weapon].body
 
 

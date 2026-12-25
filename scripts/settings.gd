@@ -3,12 +3,12 @@ extends RefCounted
 
 const PATH := "user://einstellungen.cfg"
 const ACTIONS := [
-	["vor", "Vorwärts"], ["zurueck", "Rückwärts"], ["links", "Links"], ["rechts", "Rechts"],
-	["sprung", "Springen"], ["sprint", "Gehen / Sprinten"], ["rutschen", "Rutschen / Stampfer"],
-	["dash", "Dash"], ["haken", "Schwingen (halten)"], ["zip", "Zip zum Ziel"], ["neustart", "Neustart (Einzelspieler)"],
-	["slot1", "Slot 1: Haken"], ["slot2", "Slot 2: Desert Eagle"], ["slot3", "Slot 3: Sniper"], ["slot4", "Slot 4: Messer"],
-	["feuer", "Schießen / Stechen"], ["zielen", "Zielfernrohr / Stich"], ["nachladen", "Nachladen"],
-	["inspizieren", "Waffe ansehen"], ["punkte", "Punktestand"],
+	["vor", "Move forward"], ["zurueck", "Move back"], ["links", "Move left"], ["rechts", "Move right"],
+	["sprung", "Jump"], ["sprint", "Walk / Sprint"], ["rutschen", "Slide / Ground pound"],
+	["dash", "Dash"], ["haken", "Swing (hold)"], ["zip", "Zip to target"], ["neustart", "Restart (single player)"],
+	["slot1", "Slot 1: Hook"], ["slot2", "Slot 2: Desert Eagle"], ["slot3", "Slot 3: Sniper"], ["slot4", "Slot 4: Knife"],
+	["feuer", "Shoot / Slash"], ["zielen", "Scope / Stab"], ["nachladen", "Reload"],
+	["inspizieren", "Inspect weapon"], ["punkte", "Scoreboard"],
 ]
 # Maustasten duerfen doppelt belegt sein: Der Haken gilt nur in Slot 1, die Waffen nur in Slot 2 bis 4.
 const HOOK_ACTIONS := ["haken", "zip"]
@@ -24,7 +24,7 @@ const DEFAULT_BINDS := {
 }
 const DEFAULTS := {
 	"sensitivity": 1.0, "fov": 78.0, "always_sprint": true, "camera_effects": true,
-	"invert_y": false, "fullscreen": false, "player_name": "Spieler", "address": "127.0.0.1",
+	"invert_y": false, "fullscreen": false, "player_name": "Player", "address": "127.0.0.1",
 	"skin_pistole": 0, "skin_sniper": 0, "skin_messer": 0, "figur": 0,
 }
 
@@ -98,14 +98,14 @@ static func reset() -> void:
 
 
 static func key_name(code: int) -> String:
-	var mouse_names := {MOUSE_BUTTON_LEFT: "Linke Maustaste", MOUSE_BUTTON_RIGHT: "Rechte Maustaste",
-		MOUSE_BUTTON_MIDDLE: "Mittlere Maustaste", MOUSE_BUTTON_XBUTTON1: "Maustaste 4",
-		MOUSE_BUTTON_XBUTTON2: "Maustaste 5", MOUSE_BUTTON_WHEEL_UP: "Mausrad hoch",
-		MOUSE_BUTTON_WHEEL_DOWN: "Mausrad runter"}
+	var mouse_names := {MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse",
+		MOUSE_BUTTON_MIDDLE: "Middle mouse", MOUSE_BUTTON_XBUTTON1: "Mouse 4",
+		MOUSE_BUTTON_XBUTTON2: "Mouse 5", MOUSE_BUTTON_WHEEL_UP: "Wheel up",
+		MOUSE_BUTTON_WHEEL_DOWN: "Wheel down"}
 	if code < FIRST_KEY:
-		return mouse_names.get(code, "Maustaste %d" % code)
-	var names := {KEY_SPACE: "Leertaste", KEY_SHIFT: "Shift", KEY_CTRL: "Strg", KEY_ALT: "Alt", KEY_TAB: "Tab",
-		KEY_BACKSPACE: "Rücktaste"}
+		return mouse_names.get(code, "Mouse %d" % code)
+	var names := {KEY_SPACE: "Space", KEY_SHIFT: "Shift", KEY_CTRL: "Ctrl", KEY_ALT: "Alt", KEY_TAB: "Tab",
+		KEY_BACKSPACE: "Backspace"}
 	if names.has(code):
 		return names[code]
 	if DisplayServer.get_name() != "headless":

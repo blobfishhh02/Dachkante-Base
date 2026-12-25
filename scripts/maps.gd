@@ -6,7 +6,7 @@ const ISLANDS := 1
 
 const LIST := [
 	{
-		"name": "Stadt",
+		"name": "City",
 		# Neue Stadtabschnitte hier eintragen.
 		"sections": ["res://models/section_01.glb"],
 		"start": Vector3(-4, 1.3, 20),
@@ -42,7 +42,7 @@ const LIST := [
 		},
 	},
 	{
-		"name": "Himmelsinseln",
+		"name": "Sky Islands",
 		"sections": ["res://models/section_02.glb"],
 		"start": Vector3(-22, 1.2, 46),
 		"fall_below": -28.0,       # unten in den Wolken

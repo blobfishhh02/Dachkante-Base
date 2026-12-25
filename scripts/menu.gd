@@ -245,32 +245,35 @@ func show_screen(screen: Screen) -> void:
 	_panel.add_child(_box)
 	match screen:
 		Screen.MAIN:
-			_title("DACHKANTE", 128, PAPER)
+			_title("LEDGEFIRE", 128, PAPER)
 			if _message:
 				_title(_message, 22, CYAN)
 			_gap(28)
-			_entry("Übungsmodus", func(): show_screen(Screen.PRACTICE)).grab_focus()
-			_entry("Mehrspieler", func(): _message = ""; show_screen(Screen.ONLINE))
-			_entry("Charakter", _open_character)
-			_entry("Waffenskins", _open_skins)
-			_entry("Einstellungen", _open_settings)
+			_entry("Practice", func(): show_screen(Screen.PRACTICE)).grab_focus()
+			_entry("Multiplayer", func(): _message = ""; show_screen(Screen.ONLINE))
+			_entry("Character", _open_character)
+			_entry("Weapon Skins", _open_skins)
+			_entry("Settings", _open_settings)
 			_gap(28)
-			_entry("Beenden", func(): get_tree().quit())
+			_entry("Quit", func(): get_tree().quit())
+			var updater := get_node_or_null("/root/Updater")
+			if updater and updater.build:
+				_title("Build %d" % updater.build, 14, GREY)
 		Screen.PAUSE:
-			_title("PAUSE", 84)
+			_title("PAUSED", 84)
 			_gap(20)
-			_entry("Weiter", start_game).grab_focus()
+			_entry("Resume", start_game).grab_focus()
 			if not _online():
-				_entry("Zurück zum Start", func(): restart_requested.emit(); start_game())
-			_entry("Charakter", _open_character)
-			_entry("Waffenskins", _open_skins)
-			_entry("Einstellungen", _open_settings)
+				_entry("Back to Start", func(): restart_requested.emit(); start_game())
+			_entry("Character", _open_character)
+			_entry("Weapon Skins", _open_skins)
+			_entry("Settings", _open_settings)
 			_gap(28)
 			if _online():
-				_entry("Runde verlassen", func(): game.leave())
+				_entry("Leave Match", func(): game.leave())
 			else:
-				_entry("Hauptmenü", func(): show_screen(Screen.MAIN))
-			_entry("Beenden", func(): get_tree().quit())
+				_entry("Main Menu", func(): show_screen(Screen.MAIN))
+			_entry("Quit", func(): get_tree().quit())
 		Screen.SETTINGS:
 			_build_settings()
 		Screen.ONLINE:
@@ -299,46 +302,46 @@ func _online() -> bool:
 
 
 func _build_online() -> void:
-	_title("Mehrspieler", 56)
+	_title("Multiplayer", 56)
 	_gap(12)
-	_title("Deathmatch für bis zu %d Spieler. Kombo aufbauen, Kill machen, %d Punkte gewinnen." % [Match.MAX_PLAYERS, Match.SCORE_LIMIT], 18)
-	var name_edit := _edit("Dein Name", "player_name", 16)
+	_title("Deathmatch for up to %d players. Build a combo, get a kill, first to %d points wins." % [Match.MAX_PLAYERS, Match.SCORE_LIMIT], 18)
+	var name_edit := _edit("Your name", "player_name", 16)
 	_gap(12)
-	_title("Map (gilt, wenn du hostest)", 18, GREY)
+	_title("Map (used when you host)", 18, GREY)
 	_map_picker(Screen.ONLINE)
 	_gap(8)
-	var host := _button("Spiel hosten", func():
+	var host := _button("Host Game", func():
 		_message = game.host()
 		if _message:
 			show_screen(Screen.ONLINE))
 	var addresses := Array(IP.get_local_addresses()).filter(func(a):
 		return a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and int(a.get_slice(".", 1)) in range(16, 32)))
-	_title("Deine Adresse im Heimnetz: %s" % (", ".join(addresses) if addresses else "unbekannt"), 16)
+	_title("Your address on the local network: %s" % (", ".join(addresses) if addresses else "unknown"), 16)
 	_gap(20)
-	_edit("Adresse des Hosts", "address", 64)
-	_button("Beitreten", func():
+	_edit("Host address", "address", 64)
+	_button("Join", func():
 		_message = game.join(Settings.values.address)
 		if not _message:
-			_message = "Verbinde …"
+			_message = "Connecting …"
 		show_screen(Screen.ONLINE))
 	if _message:
 		_title(_message, 20, CYAN)
 	_gap(20)
-	_button("Zurück", func(): game.leave(); _message = ""; show_screen(Screen.MAIN))
+	_button("Back", func(): game.leave(); _message = ""; show_screen(Screen.MAIN))
 	name_edit.grab_focus()
 
 
 func _build_practice() -> void:
-	_title("Übungsmodus", 56)
+	_title("Practice", 56)
 	_gap(12)
-	_title("Wähle eine Map.", 18)
+	_title("Choose a map.", 18)
 	_map_picker(Screen.PRACTICE)
 	_gap(24)
 	_entry("Start", func():
 		practicing = true
 		restart_requested.emit()
 		start_game()).grab_focus()
-	_button("Zurück", func(): show_screen(Screen.MAIN))
+	_button("Back", func(): show_screen(Screen.MAIN))
 
 
 ## Die Maps nebeneinander; die gewaehlte wird sofort geladen und hinter dem Menue gezeigt.
@@ -380,7 +383,7 @@ func _open_skins() -> void:
 
 
 func _build_skins() -> void:
-	_title("Waffenskins", 56)
+	_title("Weapon Skins", 56)
 	_gap(12)
 	var weapon_row := HBoxContainer.new()
 	_box.add_child(weapon_row)
@@ -405,7 +408,7 @@ func _build_skins() -> void:
 		if Settings.values[key] == i:
 			_mark(button)
 	row.add_child(_make_preview(_skin_weapon + 1, Settings.values[key]))
-	_button("Zurück", func(): show_screen(_back_to)).grab_focus()
+	_button("Back", func(): show_screen(_back_to)).grab_focus()
 
 
 func _open_character() -> void:
@@ -414,7 +417,7 @@ func _open_character() -> void:
 
 
 func _build_character() -> void:
-	_title("Charakter", 56)
+	_title("Character", 56)
 	_gap(12)
 	var row := HBoxContainer.new()
 	_box.add_child(row)
@@ -436,7 +439,7 @@ func _build_character() -> void:
 	row.add_child(_preview_box(model, Vector2i(420, 480), Vector3(0, 0.98, 4.1), 30.0, 0.0))
 	var animation: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
 	animation.play("idle")
-	_button("Zurück", func(): show_screen(_back_to)).grab_focus()
+	_button("Back", func(): show_screen(_back_to)).grab_focus()
 
 
 ## Drehende Vorschau der Waffe mit dem gewaehlten Skin.
@@ -555,14 +558,14 @@ func _row(parent: Control, text: String, control: Control) -> void:
 
 
 func _build_settings() -> void:
-	_title("Einstellungen", 56)
+	_title("Settings", 56)
 	_gap(12)
 	var tabs := TabContainer.new()
 	tabs.custom_minimum_size = Vector2(740, 520)
 	_box.add_child(tabs)
 
 	var scroll := ScrollContainer.new()
-	scroll.name = "Steuerung"
+	scroll.name = "Controls"
 	tabs.add_child(scroll)
 	var keys := VBoxContainer.new()
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -578,20 +581,20 @@ func _build_settings() -> void:
 	_refresh_binds()
 
 	var general := VBoxContainer.new()
-	general.name = "Allgemein"
+	general.name = "General"
 	general.add_theme_constant_override("separation", 14)
 	tabs.add_child(general)
-	_slider(general, "Mausempfindlichkeit", "sensitivity", 0.2, 3.0, 0.05)
-	_slider(general, "Sichtfeld", "fov", 60.0, 100.0, 1.0)
-	_check(general, "Immer sprinten", "always_sprint")
-	_check(general, "Kameraeffekte (Neigen, Wippen)", "camera_effects")
-	_check(general, "Maus oben/unten umkehren", "invert_y")
-	_check(general, "Vollbild", "fullscreen")
+	_slider(general, "Mouse sensitivity", "sensitivity", 0.2, 3.0, 0.05)
+	_slider(general, "Field of view", "fov", 60.0, 100.0, 1.0)
+	_check(general, "Always sprint", "always_sprint")
+	_check(general, "Camera effects (tilt, bob)", "camera_effects")
+	_check(general, "Invert mouse Y", "invert_y")
+	_check(general, "Fullscreen", "fullscreen")
 
 	tabs.current_tab = _tab
 	tabs.tab_changed.connect(func(i): _tab = i)
-	_button("Standard wiederherstellen", func(): Settings.reset(); show_screen(Screen.SETTINGS))
-	_button("Zurück", func(): show_screen(_back_to)).grab_focus()
+	_button("Restore Defaults", func(): Settings.reset(); show_screen(Screen.SETTINGS))
+	_button("Back", func(): show_screen(_back_to)).grab_focus()
 
 
 func _slider(parent: Control, text: String, key: String, low: float, high: float, step: float) -> void:
@@ -628,7 +631,7 @@ func _check(parent: Control, text: String, key: String) -> void:
 func _wait_for_key(action: String) -> void:
 	_refresh_binds()
 	_waiting_for = action
-	_bind_buttons[action].text = "Taste drücken … (Esc bricht ab)"
+	_bind_buttons[action].text = "Press a key … (Esc cancels)"
 
 
 func _refresh_binds() -> void:

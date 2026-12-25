@@ -63,9 +63,9 @@ def window(f, u, z, w, h, trim, style):
         f.box(u, z - h / 2 + 0.22, 0.75, 0.4, 0.45, "metal")        # Klimageraet
 
 
-SHOPS = ["BÄCKEREI KORN", "KIOSK 24", "CAFÉ WOLKE", "PIZZA PRONTO", "BUCHLADEN",
-         "FAHRRAD FRITZ", "BLUMEN IRIS", "NUDELBAR", "PLATTENKISTE", "SPÄTI ECKE",
-         "EISDIELE POL", "SCHUH & SOHLE"]
+SHOPS = ["KORN BAKERY", "KIOSK 24", "CLOUD CAFE", "PIZZA PRONTO", "BOOK NOOK",
+         "FRITZ BIKES", "IRIS FLOWERS", "NOODLE BAR", "VINYL VAULT", "CORNER SHOP",
+         "POLAR SCOOPS", "SHOE & SOLE"]
 
 
 def shopfront(f, trim):
@@ -182,7 +182,7 @@ def roof_stuff(b, col, cx, cy, w, d, top):
         water_tower(b, col, cx + w * 0.2, cy + d * 0.18, top)
     elif roll < 0.55:
         billboard(b, col, cx, cy - d / 2 + 1.5, top,
-                  rng.choice(["SPRING!", "LIMO ZISCH", "HOCH HINAUS", "KAUGUMMI 3000"]),
+                  rng.choice(["JUMP!", "FIZZY POP", "AIM HIGH", "BUBBLEGUM 3000"]),
                   rng.choice(["paint_red", "paint_blue", "paint_green"]))
     else:
         x, y = cx + w * 0.25, cy + d * 0.25

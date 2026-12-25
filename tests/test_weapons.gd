@@ -114,7 +114,7 @@ func _run() -> void:
 	await _frames(2)
 	await _tap("feuer")
 	Input.action_release("zielen")
-	_check("Schuss aus der Luft trifft", hits.size() == 1 and "aus der Luft" in hits[0][2], str(hits))
+	_check("Schuss aus der Luft trifft", hits.size() == 1 and "Airborne" in hits[0][2], str(hits))
 	hits.clear()
 
 	# Bei 100 Leben: Deagle braucht zwei Treffer, auch am Kopf; Sniper nur einen.

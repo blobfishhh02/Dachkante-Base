@@ -6,14 +6,14 @@ enum Pattern { PLAIN, STRIPES, CAMO, FADE, GRID, SPLATTER }
 # [Name, Muster, Farbe 1, Farbe 2, Farbe 3, Akzent, Metall, Rauheit, Leuchten]
 const LIST := [
 	["Standard", Pattern.PLAIN, "b9bec8", "b9bec8", "b9bec8", "3c4049", 0.45, 0.4, 0.0],
-	["Dünensand", Pattern.CAMO, "c8ad7f", "9c7c4f", "e3d2a8", "5a4a34", 0.1, 0.8, 0.0],
-	["Waldläufer", Pattern.CAMO, "3f5f33", "26331f", "8a8f55", "22261c", 0.1, 0.8, 0.0],
-	["Neonlinien", Pattern.STRIPES, "15161f", "ff2e8c", "1ae6f2", "15161f", 0.3, 0.4, 1.0],
-	["Abendrot", Pattern.FADE, "ffd23f", "ff4d6d", "5b2a86", "2a1a33", 0.7, 0.25, 0.15],
-	["Gletscher", Pattern.CAMO, "d9f4ff", "6fbfe8", "2b6c9e", "1d3447", 0.6, 0.2, 0.05],
+	["Dune", Pattern.CAMO, "c8ad7f", "9c7c4f", "e3d2a8", "5a4a34", 0.1, 0.8, 0.0],
+	["Ranger", Pattern.CAMO, "3f5f33", "26331f", "8a8f55", "22261c", 0.1, 0.8, 0.0],
+	["Neon Lines", Pattern.STRIPES, "15161f", "ff2e8c", "1ae6f2", "15161f", 0.3, 0.4, 1.0],
+	["Sunset", Pattern.FADE, "ffd23f", "ff4d6d", "5b2a86", "2a1a33", 0.7, 0.25, 0.15],
+	["Glacier", Pattern.CAMO, "d9f4ff", "6fbfe8", "2b6c9e", "1d3447", 0.6, 0.2, 0.05],
 	["Gold", Pattern.PLAIN, "ffc53d", "ffc53d", "ffc53d", "6b4a12", 1.0, 0.18, 0.0],
-	["Stadtraster", Pattern.GRID, "1b2233", "35e0c4", "1b2233", "10141f", 0.5, 0.35, 0.8],
-	["Farbklecks", Pattern.SPLATTER, "ecebe4", "e8243c", "2457d6", "26272b", 0.2, 0.5, 0.0],
+	["City Grid", Pattern.GRID, "1b2233", "35e0c4", "1b2233", "10141f", 0.5, 0.35, 0.8],
+	["Paint Splash", Pattern.SPLATTER, "ecebe4", "e8243c", "2457d6", "26272b", 0.2, 0.5, 0.0],
 ]
 # Slot 1 bis 3 haben Skins (Slot 0 ist der Haken).
 const KEYS := ["skin_pistole", "skin_sniper", "skin_messer"]

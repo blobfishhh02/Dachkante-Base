@@ -71,7 +71,7 @@ func _ready() -> void:
 
 
 func _on_killed(killer: String, victim: String, weapon: int, tags: Array, mine: bool, gain: int) -> void:
-	var text := "%s ist abgestürzt" % victim
+	var text := "%s fell" % victim
 	if weapon >= 0:
 		var extra := "  · %s" % ", ".join(tags) if tags else ""
 		text = "%s  [%s]  %s%s" % [killer, Weapons.NAMES[weapon], victim, extra]
@@ -123,8 +123,8 @@ func _draw() -> void:
 		_draw_match(view)
 	elif combo.total > 0:
 		_panel(Rect2(20, 18, 210, 70))
-		_text(Vector2(34, 48), "PUNKTE  %d" % combo.total, 22, Color.WHITE, 0.0, true)
-		_text(Vector2(34, 74), "Beste Kombo %d" % combo.best, 16, DIM)
+		_text(Vector2(34, 48), "SCORE  %d" % combo.total, 22, Color.WHITE, 0.0, true)
+		_text(Vector2(34, 74), "Best combo %d" % combo.best, 16, DIM)
 
 
 func _draw_cross(view: Vector2) -> void:
@@ -176,7 +176,7 @@ func _draw_slots(view: Vector2) -> void:
 		var full: int = Weapons.DATA[weapons.slot].ammo
 		var right := view.x - 24
 		if weapons.is_reloading():
-			_text(Vector2(right, y - 18), "Lädt …", 28, CYAN, 1.0, true)
+			_text(Vector2(right, y - 18), "Reloading …", 28, CYAN, 1.0, true)
 		else:
 			var width := _text(Vector2(right, y - 16), "/ %d" % full, 22, DIM, 1.0)
 			_text(Vector2(right - width - 8, y - 16), str(left), 52, PINK if left == 0 else Color.WHITE, 1.0, true)
@@ -231,9 +231,9 @@ func _draw_combo(view: Vector2) -> void:
 		_panel(Rect2(middle - 110, bottom + 2, 220 * combo.time_left(), 6),
 				PINK if combo.time_left() < 0.35 else color, Color.TRANSPARENT, 3)
 		if game.online:
-			_text(Vector2(middle, bottom + 28), "Kill machen, um die Punkte zu holen", 14, DIM, 0.5)
+			_text(Vector2(middle, bottom + 28), "Get a kill to bank the points", 14, DIM, 0.5)
 	elif _lost_time > 0.0 and _lost > 0:
-		_text(Vector2(middle, view.y - 176), "Kombo verfallen  (%d)" % _lost, 20,
+		_text(Vector2(middle, view.y - 176), "Combo lost  (%d)" % _lost, 20,
 				Color(1.0, 0.45, 0.45, minf(1.0, _lost_time)), 0.5)
 	if _popup_time > 0.0:
 		var fade := minf(1.0, _popup_time * 2.0)
@@ -271,7 +271,7 @@ func _draw_match(view: Vector2) -> void:
 	# Punktestand oben links: ein Balken je Spieler bis zum Ziel.
 	var ranking := _ranking()
 	_panel(Rect2(20, 18, 290, 40 + ranking.size() * 34))
-	_text(Vector2(34, 42), "ZIEL  %d" % Match.SCORE_LIMIT, 14, DIM)
+	_text(Vector2(34, 42), "GOAL  %d" % Match.SCORE_LIMIT, 14, DIM)
 	var y := 56.0
 	for id in ranking:
 		var p: Dictionary = game.roster[id]
@@ -295,20 +295,20 @@ func _draw_match(view: Vector2) -> void:
 	var middle := view.x / 2
 	if not player.alive:
 		_canvas.draw_rect(Rect2(Vector2.ZERO, view), Color(0.25, 0.0, 0.05, 0.28))
-		var reason := "Ausgeschaltet von %s" % game.killer_name if game.killer_name else "Abgestürzt"
+		var reason := "Eliminated by %s" % game.killer_name if game.killer_name else "You fell"
 		_text(Vector2(middle, view.y * 0.6), reason, 34, Color.WHITE, 0.5, true)
-		_text(Vector2(middle, view.y * 0.6 + 38), "Weiter in %.1f s" % game.dead_for, 20, DIM, 0.5)
+		_text(Vector2(middle, view.y * 0.6 + 38), "Respawn in %.1f s" % game.dead_for, 20, DIM, 0.5)
 	elif game.roster.size() < 2:
-		_text(Vector2(middle, view.y * 0.62), "Warte auf Mitspieler …", 24, DIM, 0.5)
+		_text(Vector2(middle, view.y * 0.62), "Waiting for players …", 24, DIM, 0.5)
 
 	if game.winner or Input.is_action_pressed("punkte"):
 		var rect := Rect2(middle - 310, view.y * 0.2, 620, 120 + ranking.size() * 44)
 		_panel(rect, Color(0.05, 0.06, 0.1, 0.94), PINK, 14)
-		var title: String = "%s gewinnt!" % game.winner if game.winner else "Punktestand"
+		var title: String = "%s wins!" % game.winner if game.winner else "Scoreboard"
 		_text(Vector2(middle, rect.position.y + 48), title, 34, GOLD if game.winner else Color.WHITE, 0.5, true)
 		var head := rect.position.y + 86
-		var columns := [[rect.position.x + 380, "PUNKTE"], [rect.position.x + 480, "KILLS"], [rect.position.x + 570, "TODE"]]
-		_text(Vector2(rect.position.x + 40, head), "SPIELER", 13, DIM)
+		var columns := [[rect.position.x + 380, "SCORE"], [rect.position.x + 480, "KILLS"], [rect.position.x + 570, "DEATHS"]]
+		_text(Vector2(rect.position.x + 40, head), "PLAYER", 13, DIM)
 		for column in columns:
 			_text(Vector2(column[0], head), column[1], 13, DIM, 1.0)
 		var row := head + 38

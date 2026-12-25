@@ -111,7 +111,7 @@ func _build_board() -> void:
 	for x in [-3.0, 3.0]:
 		_box(board, Vector3(0.2, 0.2, 1.4), Vector3(x, 1.5, -0.8), INK)
 		_box(board, Vector3(0.2, 0.2, 1.4), Vector3(x, -1.5, -0.8), INK)
-	_text(board, "ÜBUNGSPLATZ", 100, Vector3(0, 1.55, 0.04), Color.WHITE, true)
+	_text(board, "PRACTICE RANGE", 100, Vector3(0, 1.55, 0.04), Color.WHITE, true)
 	_info = _text(board, "", 40, Vector3(0, -1.55, 0.04), CYAN)
 	_info.line_spacing = 10
 	for entry in [["ziele", -1.95], ["ringe", 1.95]]:
@@ -317,15 +317,15 @@ func _refresh() -> void:
 	for key in _buttons:
 		var on := targets_on if key == "ziele" else rings_on
 		var button: Dictionary = _buttons[key]
-		button.label.text = "%s\n%s" % ["ZIELSCHEIBEN" if key == "ziele" else "FLUGRINGE", "AN" if on else "AUS"]
+		button.label.text = "%s\n%s" % ["TARGETS" if key == "ziele" else "FLIGHT RINGS", "ON" if on else "OFF"]
 		button.face.mesh.material.albedo_color = Color(0.85, 0.18, 0.45) if on else Color(0.13, 0.14, 0.2)
 	var lines: Array[String] = []
 	if targets_on:
-		lines.append("Treffer: %d" % hits)
+		lines.append("Hits: %d" % hits)
 	if rings_on:
-		var best := "  ·  Bestzeit %.1f s" % best_time if best_time > 0.0 else ""
-		lines.append("Ring %d/%d  ·  Runden %d%s" % [next_ring + 1, rings.size(), rounds, best])
-	_info.text = "\n".join(lines) if lines else "Anvisieren und klicken"
+		var best := "  ·  Best time %.1f s" % best_time if best_time > 0.0 else ""
+		lines.append("Ring %d/%d  ·  Laps %d%s" % [next_ring + 1, rings.size(), rounds, best])
+	_info.text = "\n".join(lines) if lines else "Aim and click"
 	for i in _rings.size():
 		_rings[i].material_override = _ring_materials["jetzt" if i == next_ring else "spaeter"]
 		_numbers[i].modulate = PINK if i == next_ring else Color(CYAN, 0.6)

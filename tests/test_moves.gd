@@ -69,14 +69,14 @@ func _run() -> void:
 	for i in 120:
 		await physics_frame
 		top = maxf(top, player.global_position.y)
-	_check("Doppelsprung", "Doppelsprung" in tricks and top > 3.0, "Hoehe %.1f" % top)
+	_check("Doppelsprung", "Double Jump" in tricks and top > 3.0, "Hoehe %.1f" % top)
 
 	# Turm am Platz: Suedwand bei z = -7.5 (Sockel). Frontal hochlaufen.
 	await _place(Vector3(2.0, 1.2, -5.0), 0.0)
 	Input.action_press("vor")
 	await _tap("sprung")
 	await _frames(80)
-	_check("Wandlauf oder Kantenschwung", "Wandlauf" in tricks or "Kantenschwung" in tricks,
+	_check("Wandlauf oder Kantenschwung", "Wall Climb" in tricks or "Ledge Swing" in tricks,
 		"%s %s" % [tricks, player.global_position])
 
 	# Wallrun an der Ostwand des Turmschafts (x = 3.5).
@@ -88,7 +88,7 @@ func _run() -> void:
 	_check("Wallrun", "Wallrun" in tricks, "%s %s" % [tricks, player.global_position])
 	await _tap("sprung")
 	await _frames(10)
-	_check("Wandsprung", "Wandsprung" in tricks, str(tricks))
+	_check("Wandsprung", "Wall Jump" in tricks, str(tricks))
 
 	# Haken: nach oben auf den Turm zielen.
 	await _place(Vector3(0, 1.2, 12), 0.0)
@@ -100,7 +100,7 @@ func _run() -> void:
 	for i in 180:
 		await physics_frame
 		max_y = maxf(max_y, player.global_position.y)
-	_check("Schwingen", "Haken" in tricks and max_y > 3.0, "Hoehe %.1f" % max_y)
+	_check("Schwingen", "Swing" in tricks and max_y > 3.0, "Hoehe %.1f" % max_y)
 	Input.action_release("haken")
 
 	await _place(Vector3(0, 1.2, 12), 0.0)
@@ -129,7 +129,7 @@ func _run() -> void:
 	_check("Dash", "Dash" in tricks, str(tricks))
 	Input.action_press("rutschen")
 	await _frames(150)
-	_check("Stampfer", "Stampfer" in tricks and player.is_on_floor(), str(tricks))
+	_check("Stampfer", "Ground Pound" in tricks and player.is_on_floor(), str(tricks))
 
 	# Vom Strassenniveau auf den Gehweg: darf nicht bremsen.
 	await _place(Vector3(-27, 1.0, 10), -PI / 2)

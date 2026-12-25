@@ -4,3 +4,7 @@ __pycache__/
 *_sicherung.blend
 archiv/
 blender/vorher_sicherung.blend*
+out/
+public/
+build.json
+.vercel/

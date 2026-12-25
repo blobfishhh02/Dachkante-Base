@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "bash ci/build.sh",
+  "outputDirectory": "public",
+  "headers": [
+    { "source": "/(version.json|Ledgefire.pck|Ledgefire-windows.zip)",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ]
+}

@@ -403,7 +403,7 @@ func _try_mantle(wish: Vector3, input: Vector2) -> bool:
 	_mantle_time = clampf(distance / maxf(speed, 9.0), 0.1, 0.28)
 	_set_state(State.MANTLE)
 	_refresh_moves()
-	trick.emit("Vault" if ledge.height < 1.4 else "Kantenschwung", 30)
+	trick.emit("Vault" if ledge.height < 1.4 else "Ledge Swing", 30)
 	return true
 
 
@@ -467,7 +467,7 @@ func _jump(wish: Vector3) -> void:
 		var speed := JUMP_SPEED
 		if _super_window > 0.0:
 			speed = 19.0
-			trick.emit("Supersprung", 120)
+			trick.emit("Super Jump", 120)
 		velocity.y = speed
 		_coyote = 0.0
 		_buffer = 0.0
@@ -482,7 +482,7 @@ func _jump(wish: Vector3) -> void:
 			velocity.z = flat.z
 		_air_jumps -= 1
 		_buffer = 0.0
-		trick.emit("Doppelsprung", 30)
+		trick.emit("Double Jump", 30)
 
 
 func _start_slide() -> void:
@@ -530,7 +530,7 @@ func _try_walls(wish: Vector3, input: Vector2) -> void:
 		_wall_normal = front.normal
 		_climb_ready = false
 		_set_state(State.WALLCLIMB)
-		trick.emit("Wandlauf", 50)
+		trick.emit("Wall Climb", 50)
 		return
 
 	# Seitlich an der Wand: Wallrun.
@@ -592,7 +592,7 @@ func _wall_jump() -> void:
 	_wall_coyote = 0.0
 	_air_jumps = 1
 	_leave_wall()
-	trick.emit("Wandsprung", 50)
+	trick.emit("Wall Jump", 50)
 
 
 func _leave_wall() -> void:
@@ -610,7 +610,7 @@ func _move_wallclimb(delta: float, input: Vector2) -> void:
 		_buffer = 0.0
 		_air_jumps = 1
 		_set_state(State.NORMAL)
-		trick.emit("Wand-Abstoss", 70)
+		trick.emit("Wall Kick", 70)
 		return
 	if _try_mantle(-_wall_normal, input):
 		return
@@ -669,7 +669,7 @@ func _handle_hook() -> void:
 		velocity += _look_flat() * 5.0
 		_refresh_moves()
 		_set_state(State.SWING)
-		trick.emit("Haken", 25)
+		trick.emit("Swing", 25)
 
 
 ## Loslassen traegt den Schwung weiter und lenkt ihn etwas in Blickrichtung.
@@ -802,7 +802,7 @@ func _after_move() -> void:
 		if state == State.POUND:
 			_super_window = 0.35
 			_set_state(State.NORMAL)
-			trick.emit("Stampfer", 40)
+			trick.emit("Ground Pound", 40)
 		elif state == State.WALLRUN or state == State.WALLCLIMB:
 			_set_state(State.NORMAL)
 	_was_on_floor = on_floor

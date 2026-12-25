@@ -22,10 +22,10 @@ const Shatter := preload("res://scripts/shatter.gd")
 
 const PORT := 24545
 const MAX_PLAYERS := 4
-const VERSION := 5
+const VERSION := 6
 const HEALTH := 100
 const RESPAWN_TIME := 2.5
-const SCORE_LIMIT := 5000     # Punkte zum Gewinnen
+const ROUND_MINUTES := [3, 5, 10]   # zur Wahl beim Hosten; wer dann die meisten Punkte hat, gewinnt
 const KILL_POINTS := 100      # Grundwert, dazu kommt die Kombo
 const MAX_COMBO := 20000
 const SEND_INTERVAL := 1.0 / 30.0
@@ -37,7 +37,10 @@ var combo: Combo
 var online := false
 var roster := {}          # Nummer -> {name, skins, figur, score, kills, deaths, hp, look}
 var avatars := {}         # Nummer -> Avatar (nur die anderen)
-var winner := ""
+var over := false         # Runde vorbei, die Auswertung wird gezeigt
+var winner := ""          # Sieger der Runde, leer bei Gleichstand
+var time_left := 0.0      # Restzeit der Runde in Sekunden
+var _round := 0.0         # Host: Laenge einer Runde in Sekunden
 var dead_for := 0.0       # Restzeit bis zum Wiedereinstieg
 var killer_name := ""
 
@@ -76,6 +79,9 @@ func host(port := PORT) -> String:
 	online = true
 	roster.clear()
 	_add_to_roster(1, _my_info())
+	var minutes: int = Settings.values.match_minutes
+	_round = (minutes if minutes in ROUND_MINUTES else ROUND_MINUTES[1]) * 60.0
+	time_left = _round
 	_begin()
 	_do_spawn(1, _pick_spawn(1))
 	return ""
@@ -104,6 +110,7 @@ func leave(reason := "") -> void:
 	roster.clear()
 	_respawns.clear()
 	_last_hit.clear()
+	over = false
 	winner = ""
 	dead_for = 0.0
 	player.alive = true
@@ -111,6 +118,7 @@ func leave(reason := "") -> void:
 
 
 func _begin() -> void:
+	over = false
 	winner = ""
 	dead_for = 0.0
 	combo.reset()
@@ -145,12 +153,21 @@ func _hello(info: Dictionary, version: int) -> void:
 	_add_to_roster(id, look)
 	_use_map.rpc_id(id, map)      # zuerst die Map, dann die Plaetze darauf
 	_roster.rpc(roster)
+	_clock.rpc_id(id, time_left, over, winner)
 	notice.emit("%s joined" % roster[id].name)
 	_spawn.rpc(id, _pick_spawn(id))
 	for other in roster:          # dem Neuen zeigen, wo die anderen stehen
 		if other != id:
 			var pos: Vector3 = player.global_position if other == 1 else avatars[other].target_position
 			_spawn.rpc_id(id, other, pos)
+
+
+## Der Neue erfaehrt, wie weit die Runde ist.
+@rpc("authority", "reliable")
+func _clock(seconds: float, ended_already: bool, name: String) -> void:
+	time_left = seconds
+	over = ended_already
+	winner = name
 
 
 @rpc("authority", "reliable")
@@ -272,6 +289,8 @@ func _physics_process(delta: float) -> void:
 	if not online or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
 	dead_for = maxf(0.0, dead_for - delta)
+	if not over and roster.size() > 1:      # allein laeuft die Uhr noch nicht
+		time_left = maxf(0.0, time_left - delta)
 	_send -= delta
 	if _send <= 0.0 and roster.has(my_id()) and roster.size() > 1:
 		_send = SEND_INTERVAL
@@ -338,7 +357,7 @@ func _show_shot(slot: int, from: Vector3, to: Vector3, own: bool) -> void:
 # ------------------------------------------------------------ Treffer (der Host entscheidet)
 
 func claim_hit(victim: int, head: bool, tags: Array) -> void:
-	if not online or dead_for > 0.0 or winner != "":
+	if not online or dead_for > 0.0 or over:
 		return
 	Sounds.play(self, "treffer")
 	hit_confirmed.emit(false)
@@ -356,7 +375,7 @@ func _claim(victim: int, weapon: int, head: bool, tags: Array, value: int) -> vo
 
 
 func _apply_hit(attacker: int, victim: int, weapon: int, head: bool, tags: Array, value: int) -> void:
-	if attacker == victim or winner != "" or not Weapons.DATA.has(weapon):
+	if attacker == victim or over or not Weapons.DATA.has(weapon):
 		return
 	if not roster.has(attacker) or not roster.has(victim) or roster[attacker].hp <= 0 or roster[victim].hp <= 0:
 		return
@@ -430,29 +449,50 @@ func _died(victim: int, attacker: int, weapon: int, tags: Array, gain: int) -> v
 		Sounds.play(self, "kill")
 		scored.emit(gain)
 	killed.emit(roster[attacker].name, roster[victim].name, weapon, tags, me == victim or me == attacker, gain)
-	if roster[attacker].score >= SCORE_LIMIT:
-		winner = roster[attacker].name
-		if multiplayer.is_server():
-			_restart = 8.0
 
 
 func _host_tick(delta: float) -> void:
 	for id in _respawns.keys():
 		_respawns[id] -= delta
-		if _respawns[id] <= 0.0 and winner == "":
+		if _respawns[id] <= 0.0 and not over:
 			_respawns.erase(id)
 			_spawn.rpc(id, _pick_spawn(id))
-	if winner != "":
+	if not over and time_left <= 0.0:
+		_restart = 8.0
+		_end_round.rpc(_leader())
+	elif over:
 		_restart -= delta
 		if _restart <= 0.0:
-			_new_round.rpc()
+			_new_round.rpc(_round)
 			_respawns.clear()
 			for id in roster:
 				_spawn.rpc(id, _pick_spawn(id))
 
 
+## Name des Spielers mit den meisten Punkten; leer, wenn sich mehrere die Spitze teilen.
+func _leader() -> String:
+	var best := -1
+	var name := ""
+	for p: Dictionary in roster.values():
+		if p.score > best:
+			best = p.score
+			name = p.name
+		elif p.score == best:
+			name = ""
+	return name
+
+
 @rpc("authority", "call_local", "reliable")
-func _new_round() -> void:
+func _end_round(name: String) -> void:
+	over = true
+	winner = name
+	time_left = 0.0
+
+
+@rpc("authority", "call_local", "reliable")
+func _new_round(seconds: float) -> void:
+	time_left = seconds
+	over = false
 	winner = ""
 	for id in roster:
 		roster[id].score = 0

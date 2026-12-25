@@ -271,7 +271,14 @@ func _draw_match(view: Vector2) -> void:
 	# Punktestand oben links: ein Balken je Spieler bis zum Ziel.
 	var ranking := _ranking()
 	_panel(Rect2(20, 18, 290, 40 + ranking.size() * 34))
-	_text(Vector2(34, 42), "GOAL  %d" % Match.SCORE_LIMIT, 14, DIM)
+	var seconds := ceili(game.time_left)
+	var urgent := seconds <= 30 and not game.over
+	_text(Vector2(34, 42), "TIME", 14, DIM)
+	_text(Vector2(296, 44), "%d:%02d" % [seconds / 60, seconds % 60], 22, PINK if urgent else Color.WHITE, 1.0, true)
+	# Die Balken zeigen den Abstand zum Fuehrenden.
+	var top := 1
+	for p: Dictionary in game.roster.values():
+		top = maxi(top, p.score)
 	var y := 56.0
 	for id in ranking:
 		var p: Dictionary = game.roster[id]
@@ -279,7 +286,7 @@ func _draw_match(view: Vector2) -> void:
 		_text(Vector2(34, y + 14), p.name, 17, Color.WHITE, 0.0, id == game.my_id())
 		_text(Vector2(296, y + 14), str(p.score), 17, Color.WHITE, 1.0, true)
 		_panel(Rect2(34, y + 20, 262, 4), Color(1, 1, 1, 0.14), Color.TRANSPARENT, 2)
-		_panel(Rect2(34, y + 20, 262 * clampf(float(p.score) / Match.SCORE_LIMIT, 0.0, 1.0), 4), color,
+		_panel(Rect2(34, y + 20, 262 * clampf(float(p.score) / top, 0.0, 1.0), 4), color,
 				Color.TRANSPARENT, 2)
 		y += 34
 
@@ -301,11 +308,13 @@ func _draw_match(view: Vector2) -> void:
 	elif game.roster.size() < 2:
 		_text(Vector2(middle, view.y * 0.62), "Waiting for players …", 24, DIM, 0.5)
 
-	if game.winner or Input.is_action_pressed("punkte"):
+	if game.over or Input.is_action_pressed("punkte"):
 		var rect := Rect2(middle - 310, view.y * 0.2, 620, 120 + ranking.size() * 44)
 		_panel(rect, Color(0.05, 0.06, 0.1, 0.94), PINK, 14)
-		var title: String = "%s wins!" % game.winner if game.winner else "Scoreboard"
-		_text(Vector2(middle, rect.position.y + 48), title, 34, GOLD if game.winner else Color.WHITE, 0.5, true)
+		var title := "Scoreboard"
+		if game.over:
+			title = "%s wins!" % game.winner if game.winner else "Draw!"
+		_text(Vector2(middle, rect.position.y + 48), title, 34, GOLD if game.over else Color.WHITE, 0.5, true)
 		var head := rect.position.y + 86
 		var columns := [[rect.position.x + 380, "SCORE"], [rect.position.x + 480, "KILLS"], [rect.position.x + 570, "DEATHS"]]
 		_text(Vector2(rect.position.x + 40, head), "PLAYER", 13, DIM)

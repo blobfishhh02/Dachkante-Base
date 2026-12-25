@@ -1,6 +1,7 @@
 extends SceneTree
 ## Ein Rechner im Netzwerktest. Start ueber tests/netztest.sh (Host und Clients als eigene Prozesse).
-## Ablauf: vier Spieler treten bei, "a" erschiesst den Host, alle pruefen den Punktestand.
+## Ablauf: vier Spieler treten bei, "a" erschiesst den Host, alle pruefen den Punktestand,
+## dann laeuft die Zeit ab: "a" gewinnt und eine neue Runde beginnt.
 
 const PORT := 24599
 
@@ -59,6 +60,7 @@ func _run() -> void:
 	settings.values.player_name = role
 	settings.values.skin_sniper = 4
 	settings.values.figur = 3
+	settings.values.match_minutes = 3
 	game = main.game
 	var player = main.player
 
@@ -121,10 +123,17 @@ func _run() -> void:
 		return _by_name("a") and game.roster[_by_name("a")].kills == 1), str(game.roster.values().map(func(p): return [p.name, p.kills, p.deaths, p.hp])))
 	_check("Host hat einen Tod", game.roster[1].deaths == 1)
 	var winner_score: int = game.roster[_by_name("a")].score
-	_check("Kill bringt Grundwert plus Kombo", winner_score > 100 and winner_score < 5000, str(winner_score))
+	_check("Kill bringt Grundwert plus Kombo", winner_score > 100, str(winner_score))
+	_check("Uhr laeuft", not game.over and game.time_left > 0.0 and game.time_left < 180.0, str(game.time_left))
 	if role == "host":
 		_check("Host ist ausgeschaltet", not player.alive)
 	_check("Host steigt wieder ein", await _wait(func(): return game.roster[1].hp == 100, 10.0))
+	if role == "host":
+		await _pause(1.0)
+		game.time_left = 0.5
+	_check("Zeit um: die meisten Punkte gewinnen", await _wait(func(): return game.over, 10.0) and game.winner == "a", game.winner)
+	_check("neue Runde beginnt bei null", await _wait(func():
+		return not game.over and game.roster.values().all(func(p): return p.score == 0), 15.0) and game.time_left > 170.0, str(game.time_left))
 	if role == "host":
 		_check("Host kann wieder spielen", await _wait(func(): return player.alive, 2.0))
 		await _pause(4.0)

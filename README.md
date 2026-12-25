@@ -53,7 +53,8 @@ One player clicks **Host Game**, the others enter the host's address and click *
 - Same Wi-Fi: the address shown in the host's menu. Windows may ask for firewall access.
 - Over the internet: the host forwards UDP port 24545, or everyone uses a VPN.
 
-The first to **5000 points** wins. A kill gives 100 points plus your current trick combo, with
+The host picks the round length (3, 5 or 10 minutes); whoever has the **most points** when the time
+is up wins. A kill gives 100 points plus your current trick combo, with
 bonuses for headshots, quickscopes, 360s and so on. Staying on the ground for 3.5 seconds without a
 kill, or dying, loses the combo. The Desert Eagle needs two hits, the sniper one.
 

@@ -304,11 +304,14 @@ func _online() -> bool:
 func _build_online() -> void:
 	_title("Multiplayer", 56)
 	_gap(12)
-	_title("Deathmatch for up to %d players. Build a combo, get a kill, first to %d points wins." % [Match.MAX_PLAYERS, Match.SCORE_LIMIT], 18)
+	_title("Deathmatch for up to %d players. Build a combo, get a kill, most points when time runs out wins." % Match.MAX_PLAYERS, 18)
 	var name_edit := _edit("Your name", "player_name", 16)
 	_gap(12)
 	_title("Map (used when you host)", 18, GREY)
 	_map_picker(Screen.ONLINE)
+	_gap(8)
+	_title("Round length (used when you host)", 18, GREY)
+	_time_picker()
 	_gap(8)
 	var host := _button("Host Game", func():
 		_message = game.host()
@@ -342,6 +345,19 @@ func _build_practice() -> void:
 		restart_requested.emit()
 		start_game()).grab_focus()
 	_button("Back", func(): show_screen(Screen.MAIN))
+
+
+func _time_picker() -> void:
+	var row := HBoxContainer.new()
+	_box.add_child(row)
+	for minutes: int in Match.ROUND_MINUTES:
+		var button := _button("%d min" % minutes, func():
+			Settings.values.match_minutes = minutes
+			Settings.save_settings()
+			show_screen(Screen.ONLINE), row)
+		button.custom_minimum_size.x = 164
+		if Settings.values.match_minutes == minutes:
+			_mark(button)
 
 
 ## Die Maps nebeneinander; die gewaehlte wird sofort geladen und hinter dem Menue gezeigt.

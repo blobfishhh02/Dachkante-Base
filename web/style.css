@@ -96,7 +96,6 @@ figcaption{position:absolute;inset:auto 0 0 0;padding:80px 26px 24px;background:
   .runners{grid-template-columns:repeat(3,1fr)}
   .combo{display:none}
 }
-@media(prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  *{animation:none!important;transition:none!important}
-}
+#motion{background:none;border:2px solid var(--grey);color:var(--paper);font:15px Pix,monospace;padding:4px 10px;cursor:pointer}
+#motion:hover{border-color:var(--pink)}
+.still *{animation-play-state:paused!important}

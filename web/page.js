@@ -1,12 +1,28 @@
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Bewegung laeuft immer an, auch wenn Windows-Animationen aus sind: die Videos sind der Inhalt.
+// Wer es ruhig mag, haelt alles mit dem Knopf oben an; das merkt sich der Browser.
+let still = localStorage.getItem("still") === "1";
+const videos = [...document.querySelectorAll("video.auto")];
+const toggle = document.getElementById("motion");
+const run = v => { if (!still && v.dataset.seen) v.play().catch(() => {}); else v.pause(); };
 
-// Videos laufen nur, solange man sie sieht. Wer weniger Bewegung will, sieht das Standbild.
+// Videos laufen nur, solange man sie sieht.
 const watcher = new IntersectionObserver(list => list.forEach(e => {
   e.target.dataset.seen = e.isIntersecting ? "1" : "";
-  if (e.isIntersecting && !calm) e.target.play().catch(() => {});
-  else e.target.pause();
+  run(e.target);
 }), { threshold: 0.2 });
-document.querySelectorAll("video.auto").forEach(v => watcher.observe(v));
+videos.forEach(v => watcher.observe(v));
+
+function showMotion() {
+  document.body.classList.toggle("still", still);
+  toggle.textContent = still ? "Play motion" : "Pause motion";
+  videos.forEach(run);
+}
+toggle.addEventListener("click", () => {
+  still = !still;
+  localStorage.setItem("still", still ? "1" : "0");
+  showMotion();
+});
+showMotion();
 
 // Laufband doppelt, damit es nahtlos umlaeuft.
 const tape = document.querySelector(".tape div");
@@ -32,7 +48,7 @@ function pick(key) {
   if (!gun.hidden) gun.src = `gun-${key}.png`;
   clip.poster = key + ".jpg";
   clip.src = key + ".mp4";
-  if (!calm && clip.dataset.seen) clip.play().catch(() => {});
+  run(clip);
 }
 tabs.forEach(t => t.addEventListener("click", () => pick(t.dataset.w)));
 addEventListener("keydown", e => {

@@ -3,53 +3,99 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ledgefire</title>
-<meta name="description" content="First-person parkour and deathmatch for up to four players. Free download for Windows.">
-<style>
-@font-face{font-family:Pix;src:url(dachkante.ttf)}
-@font-face{font-family:PixB;src:url(dachkante_bold.ttf)}
-*{box-sizing:border-box;margin:0}
-body{background:#0d0f1a;color:#e8e8ed;font:20px/1.5 Pix,monospace}
-header{position:relative;min-height:92vh;background:url(islands.jpg) center right/cover}
-.bar{position:absolute;inset:0 auto 0 0;width:min(640px,100%);background:rgba(13,15,26,.93);clip-path:polygon(0 0,100% 0,calc(100% - 90px) 100%,0 100%)}
-.bar::after{content:"";position:absolute;top:0;right:41px;width:8px;height:110%;background:#ff408c;transform:skewX(-7deg)}
-.text{position:relative;width:min(540px,100%);padding:11vh 24px 40px clamp(24px,5vw,72px)}
-h1{font:clamp(52px,9vw,96px)/1 PixB,monospace;margin-bottom:18px}
-.go{display:inline-block;margin:30px 0 10px;padding:14px 26px;background:#d92e73;color:#fff;font:34px/1.2 PixB,monospace;text-decoration:none}
-.go:hover,.go:focus-visible{background:#ff408c;outline:2px solid #4de6f2;outline-offset:3px}
-small{display:block;color:#9a9cad;font-size:16px}
-main{max-width:860px;padding:56px clamp(24px,5vw,72px)}
-h2{font:36px PixB,monospace;margin:36px 0 10px;color:#4de6f2}
-ol,ul{padding-left:24px}
-img{display:block;width:100%;margin-top:28px}
-</style>
+<title>Ledgefire — parkour deathmatch</title>
+<meta name="description" content="Swing, wallrun and shoot. First-person parkour deathmatch for up to four players. Free for Windows.">
+<meta name="theme-color" content="#0d0f1a">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <div class="bar"></div>
-  <div class="text">
-    <h1>LEDGEFIRE</h1>
-    <p>First-person parkour with a grappling hook, wall runs and double jumps. Deathmatch for up to four players, where your combo is your score.</p>
-    <a class="go" href="Ledgefire-windows.zip">DOWNLOAD</a>
-    <small id="info">Windows, 64-bit</small>
-    <small>Updates itself every time you start it.</small>
+
+<header class="hero">
+  <video class="auto" src="hero.mp4" poster="hero.jpg" muted loop playsinline preload="auto"></video>
+  <nav>
+    <b>LEDGEFIRE</b>
+    <a href="#loadout">Loadout</a><a href="#maps">Maps</a><a href="#runners">Runners</a><a href="#install">Install</a>
+  </nav>
+  <div class="title">
+    <h1><span>LEDGE</span><span>FIRE</span></h1>
+    <div class="row">
+      <a class="go" href="Ledgefire-windows.zip">DOWNLOAD FREE</a>
+      <p>Swing across the city. Kill in style.<br><small class="info">Windows, 64-bit</small></p>
+    </div>
   </div>
 </header>
-<main>
-  <h2>How to play</h2>
-  <ol>
-    <li>Download and unzip the folder somewhere you can write to, such as your Desktop.</li>
-    <li>Run <b>Ledgefire.exe</b>. Keep the two files together.</li>
-    <li>Windows may warn about an unknown publisher: choose "More info", then "Run anyway".</li>
+
+<div class="tape" aria-hidden="true"><div>
+  <span>SWING <i>+25</i></span><span>WALL RUN <i>+60</i></span><span>DOUBLE JUMP <i>+30</i></span><span>SUPER JUMP <i>+120</i></span><span>WALL KICK <i>+70</i></span><span>GROUND POUND <i>+40</i></span><span>360 <i>+150</i></span><span>NO-SCOPE <i>+100</i></span>
+</div></div>
+
+<section class="pitch">
+  <h2>Your combo<br>is your score.</h2>
+  <p>Chain tricks to build a multiplier of up to ×8. Then get a kill to bank it. Stand around too long, or die, and it's gone. First to <em>5000 points</em> wins.</p>
+</section>
+
+<section id="loadout">
+  <h2>Loadout</h2>
+  <p class="hint">Press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> — just like in the game.</p>
+  <div class="stage">
+    <video id="clip" src="hook.mp4" poster="hook.jpg" muted loop playsinline preload="none" class="auto"></video>
+    <img id="gun" alt="" hidden>
+    <div class="card">
+      <h3 id="name">Grappling Hook</h3>
+      <p id="text">Aim at a wall, hold, and swing. Or zip straight to whatever you're looking at.</p>
+      <strong id="stat">75 m reach</strong>
+    </div>
+  </div>
+  <div class="slots" role="tablist">
+    <button role="tab" aria-selected="true" data-w="hook"><kbd>1</kbd>Hook</button>
+    <button role="tab" aria-selected="false" data-w="deagle"><kbd>2</kbd>Desert Eagle</button>
+    <button role="tab" aria-selected="false" data-w="sniper"><kbd>3</kbd>Sniper</button>
+    <button role="tab" aria-selected="false" data-w="knife"><kbd>4</kbd>Knife</button>
+  </div>
+  <p class="note">No bullet spread on any gun. If your crosshair is on them, it hits.</p>
+</section>
+
+<section id="maps">
+  <h2>Two maps</h2>
+  <div class="maps">
+    <figure tabindex="0">
+      <video class="auto" src="city.mp4" poster="city.jpg" muted loop playsinline preload="none"></video>
+      <figcaption><h3>City</h3>Towers, cranes, traffic and people below. Something to hook onto everywhere.</figcaption>
+    </figure>
+    <figure tabindex="0">
+      <video class="auto" src="isles.mp4" poster="isles.jpg" muted loop playsinline preload="none"></video>
+      <figcaption><h3>Sky Islands</h3>Floating ruins, rope bridges and palms. Miss a swing and you're in the clouds.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="runners">
+  <h2>Pick your runner</h2>
+  <ul class="runners">
+    <li tabindex="0"><img src="char0.png" alt="" loading="lazy">Astronaut</li>
+    <li tabindex="0"><img src="char1.png" alt="" loading="lazy">Hacker</li>
+    <li tabindex="0"><img src="char2.png" alt="" loading="lazy">Penguin</li>
+    <li tabindex="0"><img src="char3.png" alt="" loading="lazy">Robot</li>
+    <li tabindex="0"><img src="char4.png" alt="" loading="lazy">Ninja</li>
+    <li tabindex="0"><img src="char5.png" alt="" loading="lazy">Scientist</li>
+  </ul>
+  <p class="note">Plus nine weapon skins, from Dune to Neon Lines.</p>
+</section>
+
+<section id="install">
+  <h2>Three steps</h2>
+  <ol class="steps">
+    <li><b>Unzip</b>Put the folder somewhere you can write to, such as your Desktop.</li>
+    <li><b>Run Ledgefire.exe</b>Windows may warn about an unknown publisher: "More info", then "Run anyway".</li>
+    <li><b>Play</b>Practice alone, or host and let friends join with your local address (same network or VPN).</li>
   </ol>
-  <h2>Multiplayer</h2>
-  <p>One player hosts, the others join with the host's local address. It works on the same home network.</p>
-  <img src="practice.jpg" alt="The practice range on the Sky Islands map" loading="lazy">
-</main>
-<script>
-fetch("version.json",{cache:"no-store"}).then(r=>r.json()).then(v=>{
-  document.getElementById("info").textContent=`Windows, 64-bit · ${Math.round(v.size/1048576)} MB · updated ${new Date(v.build*1000).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}`
-}).catch(()=>{})
-</script>
+  <div class="final">
+    <a class="go" href="Ledgefire-windows.zip">DOWNLOAD FREE</a>
+    <small><span class="info">Windows, 64-bit</span> · updates itself on every start</small>
+  </div>
+</section>
+
+<div class="combo" aria-hidden="true"><span id="trick"></span><b id="points">0</b><i id="factor">×1</i></div>
+<script src="page.js"></script>
 </body>
 </html>

@@ -18,6 +18,7 @@ const Sounds := preload("res://scripts/sounds.gd")
 const Skins := preload("res://scripts/skins.gd")
 const Combo := preload("res://scripts/combo.gd")
 const Characters := preload("res://scripts/characters.gd")
+const Shatter := preload("res://scripts/shatter.gd")
 
 const PORT := 24545
 const MAX_PLAYERS := 4
@@ -415,10 +416,18 @@ func _died(victim: int, attacker: int, weapon: int, tags: Array, gain: int) -> v
 		dead_for = RESPAWN_TIME
 		player.alive = false
 	elif avatars.has(victim):
-		avatars[victim].set_alive(false)
+		var avatar: Avatar = avatars[victim]
+		if weapon >= 0 and avatar.alive:     # nicht bei Abstuerzen
+			var from: Vector3 = player.global_position if attacker == me else \
+					(avatars[attacker].global_position if avatars.has(attacker) else avatar.global_position)
+			var push := (avatar.global_position - from) * Vector3(1, 0, 1)
+			Shatter.burst(self, avatar.global_position, roster[victim].figur, push.normalized())
+			Sounds.play(self, "zerplatzen", avatar.global_position)
+		avatar.set_alive(false)
 	if attacker == me and victim != me:
 		hit_confirmed.emit(true)
 		combo.reset()           # eingeloest
+		Sounds.play(self, "kill")
 		scored.emit(gain)
 	killed.emit(roster[attacker].name, roster[victim].name, weapon, tags, me == victim or me == attacker, gain)
 	if roster[attacker].score >= SCORE_LIMIT:

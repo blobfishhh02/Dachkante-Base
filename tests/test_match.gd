@@ -114,6 +114,7 @@ func _run() -> void:
 		await _pause(0.1)
 		Input.action_release("feuer")
 		await _pause(0.5)
+		_check("Gegner zerplatzt", game.find_children("Zerplatzen*", "Node3D", false, false).size() == 1)
 		_check("Kombo ist nach dem Kill eingeloest", main.get_node("Combo").count == 0)
 
 	_check("Kill kommt bei allen an", await _wait(func():

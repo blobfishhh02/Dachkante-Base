@@ -14,6 +14,8 @@ const PINK := Color(1.0, 0.25, 0.55)
 const CYAN := Color(0.25, 0.92, 0.95)
 const GOLD := Color(1.0, 0.82, 0.3)
 const DIM := Color(1, 1, 1, 0.55)
+const INK := Color(0.05, 0.06, 0.1)
+const TAPE_ANGLE := -0.0384    # 2,2 Grad, wie der Streifen auf der Website
 const PANEL := Color(0.05, 0.06, 0.1, 0.72)
 const HOOK_PIXELS := [
 	".......####..",
@@ -37,7 +39,7 @@ var _bold: Font
 var _box := StyleBoxFlat.new()
 var _marker := 0.0
 var _marker_kill := false
-var _feed: Array = []       # [Text, Restzeit, betrifft mich, Punkte]
+var _feed: Array = []       # [Textteile [Text, hervorgehoben], Restzeit, betrifft mich]
 var _popup := 0             # zuletzt eingeloeste Punkte
 var _popup_time := 0.0
 var _lost := 0
@@ -62,7 +64,7 @@ func _ready() -> void:
 		_popup = gain
 		_popup_time = 2.2)
 	game.killed.connect(_on_killed)
-	game.notice.connect(func(text): _feed.append([text, 5.0, false, 0]))
+	game.notice.connect(func(text): _feed.append([[[text, false]], 5.0, false]))
 	game.ended.connect(func(_reason):
 		_feed.clear()
 		_popup_time = 0.0)
@@ -72,11 +74,14 @@ func _ready() -> void:
 
 
 func _on_killed(killer: String, victim: String, weapon: int, tags: Array, mine: bool, gain: int) -> void:
-	var text := "%s fell" % victim
+	var parts: Array = [[victim, false], ["fell", true]]
 	if weapon >= 0:
-		var extra := "  · %s" % ", ".join(tags) if tags else ""
-		text = "%s  [%s]  %s%s" % [killer, Weapons.NAMES[weapon], victim, extra]
-	_feed.append([text, 6.0, mine, gain])
+		parts = [[killer, false], [Weapons.NAMES[weapon], true], [victim, false]]
+		if tags:
+			parts.append([", ".join(tags), true])
+	if gain > 0:
+		parts.append(["+%d" % gain, true])
+	_feed.append([parts, 6.0, mine])
 	if _feed.size() > 5:
 		_feed.pop_front()
 
@@ -263,18 +268,35 @@ func _draw_powerups(view: Vector2) -> void:
 		y += 44
 
 
+## Kill-Meldungen als schraege pinke Streifen wie das Band auf der Website: Namen weiss,
+## Waffe, Tricks und Punkte dunkel. Eigene Meldungen haben eine hellblaue Kante.
 func _draw_feed(view: Vector2) -> void:
-	var y := 18.0
+	var size := PixelFont.size(18)
+	var gap := 16.0
+	var y := 36.0
 	for entry in _feed:
 		var fade := minf(1.0, entry[1])
-		var points := "  +%d" % entry[3] if entry[3] > 0 else ""
-		var width := _font.get_string_size(entry[0] + points, HORIZONTAL_ALIGNMENT_LEFT, -1, PixelFont.size(17)).x + 24
-		var rect := Rect2(view.x - 20 - width, y, width, 30)
-		_panel(rect, Color(PANEL, 0.72 * fade), Color(PINK, fade) if entry[2] else Color.TRANSPARENT, 6)
-		var used := _text(rect.position + Vector2(12, 21), entry[0], 17, Color(1, 1, 1, fade))
-		if points:
-			_text(rect.position + Vector2(12 + used, 21), points, 17, Color(GOLD, fade))
-		y += 36
+		var widths: Array = entry[0].map(func(part):
+			return _bold.get_string_size(part[0].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+		var width: float = gap * (widths.size() - 1)
+		for w: float in widths:
+			width += w
+		# Gedreht um die Mitte des Textes; rechts laeuft der Streifen aus dem Bild.
+		var middle := Vector2(view.x - 30 - width / 2, y)
+		_canvas.draw_set_transform(middle, TAPE_ANGLE)
+		var left := -width / 2 - 18
+		var length := width / 2 + view.x - middle.x + 20 - left
+		_canvas.draw_rect(Rect2(left, -17, length, 34), Color(PINK, fade))
+		if entry[2]:
+			_canvas.draw_rect(Rect2(left, 17, length, 4), Color(CYAN, fade))
+		var x := -width / 2
+		for i in widths.size():
+			var part: Array = entry[0][i]
+			_canvas.draw_string(_bold, Vector2(x, 7).round(), part[0].to_upper(), HORIZONTAL_ALIGNMENT_LEFT,
+					-1, size, Color(INK if part[1] else Color.WHITE, fade))
+			x += widths[i] + gap
+		y += 44
+	_canvas.draw_set_transform(Vector2.ZERO)
 
 
 func _ranking() -> Array:

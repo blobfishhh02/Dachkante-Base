@@ -125,7 +125,8 @@ func _draw() -> void:
 	_draw_slots(view)
 	_draw_combo(view)
 	_draw_feed(view)
-	_text(Vector2(view.x - 24, view.y - 24), "%d km/h" % roundi(player.velocity.length() * 3.6), 18, DIM, 1.0)
+	if not Settings.touch:       # dort liegen die Knoepfe
+		_text(Vector2(view.x - 24, view.y - 24), "%d km/h" % roundi(player.velocity.length() * 3.6), 18, DIM, 1.0)
 	if game.online:
 		_draw_match(view)
 	elif combo.total > 0:
@@ -170,7 +171,8 @@ func _draw_slots(view: Vector2) -> void:
 	var gap := 8.0
 	var x := view.x - 24 - size.x * 4 - gap * 3
 	var y := view.y - 112
-	for i in 4:
+	# Am Handy zeichnet touch.gd die Plaetze oben, hier bleibt nur die Munition daneben.
+	for i in (0 if Settings.touch else 4):
 		var rect := Rect2(Vector2(x + i * (size.x + gap), y), size)
 		var active := i == weapons.slot
 		_panel(rect, Color(0.12, 0.08, 0.16, 0.85) if active else PANEL, PINK if active else Color.TRANSPARENT)
@@ -182,6 +184,8 @@ func _draw_slots(view: Vector2) -> void:
 		var left: int = weapons.ammo[weapons.slot]
 		var full: int = Weapons.DATA[weapons.slot].ammo
 		var right := view.x - 24
+		if Settings.touch:
+			y = 186.0            # oben rechts, unten ist alles voller Knoepfe
 		if weapons.is_reloading():
 			_text(Vector2(right, y - 18), "Reloading …", 28, CYAN, 1.0, true)
 		else:

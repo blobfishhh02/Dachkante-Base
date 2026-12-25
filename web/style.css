@@ -28,6 +28,9 @@ h1 span{display:inline-block}
 .go{display:inline-block;padding:20px 40px;background:var(--pink);color:#fff;font-size:38px;text-decoration:none;clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%);transition:transform .15s,background .15s}
 .go:hover{background:#fff;color:var(--ink);transform:scale(1.05) rotate(-1.5deg)}
 .go:focus-visible{outline-offset:-8px}
+.go.play{background:var(--cyan);color:var(--ink)}
+.go.play:hover{background:#fff}
+.final .go.play{display:table;margin:14px auto 0}
 .alt{display:block;margin-top:10px;color:var(--cyan);font-size:18px}
 
 .tape{background:var(--pink);color:#fff;transform:rotate(-2.2deg) scale(1.04);padding:14px 0;white-space:nowrap;overflow:hidden;position:relative;z-index:3;margin-top:-14px}

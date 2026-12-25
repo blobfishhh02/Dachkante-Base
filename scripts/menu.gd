@@ -209,6 +209,11 @@ func start_game() -> void:
 	show_screen(Screen.NONE)
 
 
+## Fuer den Pause-Knopf am Handy.
+func pause() -> void:
+	show_screen(Screen.PAUSE)
+
+
 func show_screen(screen: Screen) -> void:
 	# Nur beim Wechsel animieren, nicht wenn z. B. ein Skin angeklickt wird.
 	var previous := _screen if _box else Screen.NONE
@@ -228,7 +233,7 @@ func show_screen(screen: Screen) -> void:
 	_preview = null
 	if player:
 		player.controls = playing
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if playing else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if playing and not Settings.touch else Input.MOUSE_MODE_VISIBLE
 	var in_main := screen in [Screen.MAIN, Screen.ONLINE, Screen.PRACTICE] \
 			or (screen in [Screen.SETTINGS, Screen.SKINS, Screen.CHARACTER] and _back_to == Screen.MAIN)
 	if in_main:
@@ -250,12 +255,15 @@ func show_screen(screen: Screen) -> void:
 				_title(_message, 22, CYAN)
 			_gap(28)
 			_entry("Practice", func(): show_screen(Screen.PRACTICE)).grab_focus()
-			_entry("Multiplayer", func(): _message = ""; show_screen(Screen.ONLINE))
+			# Browser koennen die UDP-Verbindung des Mehrspielers nicht, und "Quit" gibt es dort nicht.
+			if not OS.has_feature("web"):
+				_entry("Multiplayer", func(): _message = ""; show_screen(Screen.ONLINE))
 			_entry("Character", _open_character)
 			_entry("Weapon Skins", _open_skins)
 			_entry("Settings", _open_settings)
 			_gap(28)
-			_entry("Quit", func(): get_tree().quit())
+			if not OS.has_feature("web"):
+				_entry("Quit", func(): get_tree().quit())
 			var updater := get_node_or_null("/root/Updater")
 			if updater and updater.build:
 				_title("Build %d" % updater.build, 14, GREY)
@@ -273,7 +281,8 @@ func show_screen(screen: Screen) -> void:
 				_entry("Leave Match", func(): game.leave())
 			else:
 				_entry("Main Menu", func(): show_screen(Screen.MAIN))
-			_entry("Quit", func(): get_tree().quit())
+			if not OS.has_feature("web"):
+				_entry("Quit", func(): get_tree().quit())
 		Screen.SETTINGS:
 			_build_settings()
 		Screen.ONLINE:
@@ -342,6 +351,8 @@ func _build_practice() -> void:
 	_gap(24)
 	_entry("Start", func():
 		practicing = true
+		if Settings.touch:       # Vollbild geht nur direkt nach einem Tippen
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 		restart_requested.emit()
 		start_game()).grab_focus()
 	_button("Back", func(): show_screen(Screen.MAIN))
@@ -518,6 +529,8 @@ func _title(text: String, size: int, color := PAPER) -> void:
 		# Fliesstext umbrechen, statt das Menue in die Breite zu ziehen.
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = 400
+	if Settings.touch and size < 40:
+		size = 30
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_font_size_override("font_size", PixelFont.size(size))
 	_box.add_child(label)
@@ -535,6 +548,9 @@ func _button(text: String, action: Callable, parent: Control = null) -> Button:
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.custom_minimum_size = Vector2(340, 0)
 	button.pressed.connect(action)
+	if Settings.touch:       # in Listen etwas flacher, sonst passen die Skins nicht auf den Schirm
+		button.custom_minimum_size.y = 58 if parent is GridContainer else 72
+		button.add_theme_font_size_override("font_size", PixelFont.size(30))
 	# Maus und Tastatur teilen sich eine Auswahl; beim Tippen bleibt das Textfeld aktiv.
 	button.mouse_entered.connect(func():
 		if not button.disabled and not get_viewport().gui_get_focus_owner() is LineEdit:
@@ -550,6 +566,8 @@ func _entry(text: String, action: Callable) -> Button:
 	var button := _button(text.to_upper(), action)
 	button.add_theme_font_override("font", _font_bold)
 	button.add_theme_font_size_override("font_size", 40)
+	if Settings.touch:
+		button.custom_minimum_size.y = 84     # mit dem Daumen treffbar
 	return button
 
 
@@ -583,6 +601,9 @@ func _build_settings() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = "Controls"
 	tabs.add_child(scroll)
+	if Settings.touch:       # ohne Tastatur gibt es nichts zu belegen
+		tabs.set_tab_hidden(0, true)
+		_tab = 1
 	var keys := VBoxContainer.new()
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	keys.add_theme_constant_override("separation", 6)

@@ -14,6 +14,7 @@ const Sounds := preload("res://scripts/sounds.gd")
 const Training := preload("res://scripts/training.gd")
 const Maps := preload("res://scripts/maps.gd")
 const Powerups := preload("res://scripts/powerups.gd")
+const Touch := preload("res://scripts/touch.gd")
 const BARRIER_AT := 100.0       # hinter den Hausfronten am Rand (90), auf deren Daechern
 const BARRIER_HEIGHT := 400.0
 
@@ -35,6 +36,7 @@ var powerups: Powerups
 
 
 func _ready() -> void:
+	Settings.touch = Touch.wanted()
 	Settings.load_settings()
 	_setup_sky()
 	player = Player.new()
@@ -95,6 +97,15 @@ func _ready() -> void:
 	training.game = game
 	training.menu = menu
 	add_child(training)
+	if Settings.touch:
+		var touch := Touch.new()
+		touch.player = player
+		touch.weapons = weapons
+		touch.menu = menu
+		add_child(touch)
+		# Handys sind langsamer: etwas groeber rechnen, die Schrift bleibt scharf.
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		get_viewport().scaling_3d_scale = 0.75
 	hud.visible = false
 	set_map(Maps.CITY)
 	for arg in OS.get_cmdline_user_args():
@@ -195,7 +206,7 @@ func _setup_sky() -> void:
 	sun.rotation_degrees = Vector3(-42, 32, 0)
 	sun.light_color = Color(1.0, 0.93, 0.82)
 	sun.light_energy = 1.25
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not Settings.touch     # Schatten kosten am Handy das meiste
 	sun.directional_shadow_max_distance = 220.0
 	add_child(sun)
 

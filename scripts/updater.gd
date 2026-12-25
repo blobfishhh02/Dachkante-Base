@@ -18,7 +18,9 @@ func _ready() -> void:
 	set_process(false)
 	set_process_input(false)
 	# Ohne Fenster (z. B. der Starttest beim Bauen) wird nie etwas ausgetauscht.
-	if DisplayServer.get_name() == "headless" or not FileAccess.file_exists("res://build.json"):
+	# Die Browser-Version ist immer die neueste.
+	if OS.has_feature("web") or DisplayServer.get_name() == "headless" \
+			or not FileAccess.file_exists("res://build.json"):
 		return
 	var info = JSON.parse_string(FileAccess.get_file_as_string("res://build.json"))
 	if not info is Dictionary:

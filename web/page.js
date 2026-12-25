@@ -83,6 +83,7 @@ fetch("version.json", { cache: "no-store" }).then(r => r.json()).then(v => {
   document.querySelectorAll(".info").forEach(el => {
     el.textContent = `Windows, 64-bit · ${Math.round(v.size / 1048576)} MB · updated ${date}`;
   });
+  if (!v.web) document.querySelectorAll(".play").forEach(el => el.remove());
   document.querySelectorAll(".alt").forEach(el => {
     if (!v.size_linux) return el.remove();
     el.textContent = `Linux (Kubuntu) download · ${Math.round(v.size_linux / 1048576)} MB`;

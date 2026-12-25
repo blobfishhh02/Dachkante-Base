@@ -30,6 +30,7 @@ const DEFAULTS := {
 
 static var values: Dictionary = DEFAULTS.duplicate()
 static var binds: Dictionary = DEFAULT_BINDS.duplicate()
+static var touch := false       # Handy: keine Maustasten, sonst schiesst jede Beruehrung
 
 
 static func load_settings() -> void:
@@ -61,7 +62,8 @@ static func apply() -> void:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
 		InputMap.action_erase_events(action)
-		InputMap.action_add_event(action, _event(binds[action]))
+		if not (touch and binds[action] < FIRST_KEY):
+			InputMap.action_add_event(action, _event(binds[action]))
 	if DisplayServer.get_name() != "headless":
 		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if values.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN) != values.fullscreen:

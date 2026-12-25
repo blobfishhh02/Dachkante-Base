@@ -64,6 +64,7 @@ def package(build, engine):
     with open("public/version.json", "w") as file:
         info = {"build": int(build), "engine": engine, "pck": "Ledgefire.pck", "sha256": digest,
                    "size": os.path.getsize("public/Ledgefire-windows.zip")}
+        info["web"] = os.path.exists("public/play/index.html")
         if linux:
             info["size_linux"] = os.path.getsize("public/Ledgefire-linux.tar.gz")
         json.dump(info, file)

@@ -5,6 +5,13 @@ deathmatch. Built with Godot 4.8; the models are made with Blender 5.3.
 
 ![The sky islands](web/islands.jpg)
 
+## Play in the browser (phones too)
+
+The same build step also exports a browser version to `play/`; the website links to it. On phones and
+tablets it shows touch controls (`scripts/touch.gd`): stick on the left, swipe to look, buttons on the
+right. Practice mode only: browsers can't open the UDP connection the multiplayer uses. If the web
+export fails, the downloads are still published and the reason is in `web-check.txt`.
+
 ## Download and updates
 
 Every push to `main` makes Vercel run `ci/build.sh`: it exports the Windows and Linux (Kubuntu) versions and publishes

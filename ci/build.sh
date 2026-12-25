@@ -42,6 +42,27 @@ if [ "$status" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error" out/linux.log; the
 fi
 cp out/linux.log public/linux-check.txt
 
+# Browser-Version (auch fuers Handy) nach public/play/. Wie bei Linux: geht sie schief, erscheinen die
+# Downloads trotzdem; warum, steht dann auf der Seite in web-check.txt.
+set +e
+(
+	set -euo pipefail
+	python3 ci/fetch.py remote "$RELEASE/Godot_v$VERSION-stable_export_templates.tpz" "$TEMPLATES" \
+		templates/web_nothreads_release.zip
+	mkdir -p out/web
+	"$GODOT" --headless --path . --export-release "Web" out/web/index.html
+	test -f out/web/index.html && test -f out/web/index.wasm && test -f out/web/index.pck
+) > out/web.log 2>&1
+status=$?
+set -e
+echo "exit $status" >> out/web.log
+cat out/web.log
+rm -rf public/play
+if [ "$status" -eq 0 ] && ! grep -qE "SCRIPT ERROR|Parse Error" out/web.log; then
+	cp -r out/web public/play
+fi
+cp out/web.log public/web-check.txt
+
 cp web/* public/
 cp out/Ledgefire.pck public/Ledgefire.pck
 python3 ci/fetch.py package "$BUILD" "$VERSION.0"

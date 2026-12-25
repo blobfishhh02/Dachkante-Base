@@ -11,6 +11,9 @@ const LIST := [
 		"sections": ["res://models/section_01.glb"],
 		"start": Vector3(-4, 1.3, 20),
 		"fall_below": -10.0,
+		# Power-up-Plattformen auf flachen Daechern.
+		"powerups": [Vector3(6, 29.98, -42), Vector3(-60, 26.78, 42), Vector3(48, 29.98, 48),
+			Vector3(-60, 20.38, -45), Vector3(66, 29.98, -12), Vector3(-6, 29.98, 42)],
 		"barrier": true,          # unsichtbare Wand ueber den Daechern am Rand
 		"city_life": true,        # Autos und Leute
 		"sky_top": Color(0.25, 0.48, 0.86),
@@ -46,6 +49,9 @@ const LIST := [
 		"sections": ["res://models/section_02.glb"],
 		"start": Vector3(-22, 1.2, 46),
 		"fall_below": -28.0,       # unten in den Wolken
+		# Power-up-Plattformen auf den kleinen Trittinseln.
+		"powerups": [Vector3(-36, 3, 26), Vector3(-24, 5, -20), Vector3(17, 6, -30), Vector3(49, 5, 14),
+			Vector3(-58, 5, 28), Vector3(20, 3, 26)],
 		"barrier": false,
 		"city_life": false,
 		"sky_top": Color(0.10, 0.45, 0.92),

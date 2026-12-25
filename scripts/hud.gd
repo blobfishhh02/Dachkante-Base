@@ -27,6 +27,7 @@ const HOOK_PIXELS := [
 
 var player: Player
 var weapons: Weapons
+var powerups: Node
 var game: Match
 var combo: Combo
 
@@ -115,6 +116,7 @@ func _text(at: Vector2, text: String, size: int, color := Color.WHITE, align := 
 func _draw() -> void:
 	var view := _canvas.size
 	_draw_cross(view)
+	_draw_powerups(view)
 	_draw_slots(view)
 	_draw_combo(view)
 	_draw_feed(view)
@@ -239,6 +241,26 @@ func _draw_combo(view: Vector2) -> void:
 		var fade := minf(1.0, _popup_time * 2.0)
 		var rise := (2.2 - _popup_time) * 14.0
 		_text(Vector2(middle, view.y * 0.34 - rise), "+%d" % _popup, 56, Color(GOLD, fade), 0.5, true)
+
+
+## Laufende Power-ups oben in der Mitte, mit Restzeit.
+func _draw_powerups(view: Vector2) -> void:
+	if not powerups:
+		return
+	var y := 30.0
+	for kind in powerups.KINDS:
+		if not powerups.has(kind.key):
+			continue
+		var left: float = powerups.active[kind.key]
+		var title: String = "%s  %d s" % [kind.name, ceili(left)]
+		if kind.key == "silent":
+			title += "  ·  %d kills" % powerups.kills_left
+		var middle := view.x / 2
+		_text(Vector2(middle, y), title, 22, kind.color, 0.5, true)
+		_panel(Rect2(middle - 110, y + 10, 220, 6), Color(0, 0, 0, 0.45), Color.TRANSPARENT, 3)
+		_panel(Rect2(middle - 110, y + 10, 220 * clampf(left / kind.time, 0.0, 1.0), 6), kind.color,
+				Color.TRANSPARENT, 3)
+		y += 44
 
 
 func _draw_feed(view: Vector2) -> void:

@@ -58,6 +58,15 @@ is up wins. A kill gives 100 points plus your current trick combo, with
 bonuses for headshots, quickscopes, 360s and so on. Staying on the ground for 3.5 seconds without a
 kill, or dying, loses the combo. The Desert Eagle needs two hits, the sniper one.
 
+## Power-ups
+
+Pink and cyan pads sit on the City rooftops and on the small stepping islands. Step on one to take
+what floats above it; it recharges after 20 seconds and offers the next one.
+
+- **X-Ray** (10 s): other players glow red through walls.
+- **Silent Aim** (10 s or 2 kills): shots hit the enemy you can see, without aiming exactly.
+- **Flight** (15 s): fly where you look, Space up, Ctrl down.
+
 ## Code
 
 Code comments, node names and file names are in German.

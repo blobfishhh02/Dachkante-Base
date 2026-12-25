@@ -13,6 +13,7 @@ const Combo := preload("res://scripts/combo.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const Training := preload("res://scripts/training.gd")
 const Maps := preload("res://scripts/maps.gd")
+const Powerups := preload("res://scripts/powerups.gd")
 const BARRIER_AT := 100.0       # hinter den Hausfronten am Rand (90), auf deren Daechern
 const BARRIER_HEIGHT := 400.0
 
@@ -28,6 +29,9 @@ var map_index := -1
 var _world: Node3D              # alles von der Map: Gelaende, Wand, Autos, Leute
 var _sky: ProceduralSkyMaterial
 var _env: Environment
+
+
+var powerups: Powerups
 
 
 func _ready() -> void:
@@ -77,6 +81,13 @@ func _ready() -> void:
 	menu.map_chosen.connect(set_map)
 	game.map_changed.connect(set_map)
 	add_child(menu)
+	powerups = Powerups.new()
+	powerups.name = "Powerups"       # gleicher Pfad bei allen, wegen der RPCs
+	powerups.player = player
+	powerups.game = game
+	powerups.weapons = weapons
+	add_child(powerups)
+	hud.powerups = powerups
 	training = Training.new()
 	training.name = "Training"
 	training.player = player
@@ -150,6 +161,7 @@ func set_map(index: int) -> void:
 	game.map = index
 	menu.use_map(index)
 	training.use_map(map.training)
+	powerups.use_map(map.powerups)
 	player.kill_below = map.fall_below
 	player.spawn_point = map.start
 	player.respawn()

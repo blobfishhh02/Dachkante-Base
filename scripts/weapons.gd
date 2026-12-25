@@ -56,6 +56,7 @@ const WORLD_MASK := 1
 const HITBOX_MASK := 8
 
 var player: Player
+var powerups: Node           # fuer Silent Aim
 var slot := HOOK
 var ammo := {PISTOL: 7, SNIPER: 5}
 var scoped := false
@@ -217,6 +218,10 @@ func fire() -> bool:
 	var camera := player.camera
 	var from := camera.global_position
 	var dir := -camera.global_basis.z
+	if powerups:
+		var target: Vector3 = powerups.silent_target()
+		if target.is_finite():
+			dir = (target - from).normalized()
 	var result := trace(from, dir, RANGE)
 	var end: Vector3 = result.position if result else from + dir * RANGE
 	var muzzle := from + camera.global_basis * Vector3(0.0 if scoped else 0.09, -0.07, -0.45)

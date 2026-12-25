@@ -34,6 +34,8 @@ const SWING_CLEARANCE := 3.0    # so hoch ueber dem Boden soll der tiefste Punkt
 const SWING_CUSHION := 6.0
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.16
+const FLY_SPEED := 20.0
+const FLY_CEILING := 90.0
 const WORLD_LIMIT := 140.0
 const BARRIER_LAYER := 16     # unsichtbare Wand am Stadtrand: haelt nur den Koerper auf, nicht Blick und Haken
 const HALF_HEIGHT := 0.9
@@ -58,6 +60,7 @@ var controls := true          # false: Menue offen oder tot
 var alive := true
 var online := false           # im Mehrspieler gibt es keinen Neustart
 var hook_equipped := true     # Slot 1
+var flying := false           # Power-up
 
 var _coyote := 0.0
 var _wall_coyote := 0.0
@@ -201,6 +204,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		pitch = clampf(pitch - event.screen_relative.y * speed * invert, -1.5, 1.5)
 
 
+func set_flying(on: bool) -> void:
+	flying = on
+	_set_state(State.NORMAL)
+	_dash_time = 0.0
+	_fall_speed = 0.0
+	if not on:
+		_air_jumps = 1
+		_dash_ready = true
+
+
+## Fliegen: in Blickrichtung, Leertaste hoch, Strg runter.
+func _move_flight(delta: float) -> void:
+	var input := _move_input()
+	var wish := camera.global_basis * Vector3(input.x, 0, input.y)
+	if controls:
+		wish.y += Input.get_action_strength("sprung") - Input.get_action_strength("rutschen")
+	var target := wish.limit_length(1.0) * FLY_SPEED
+	if global_position.y > FLY_CEILING:
+		target.y = minf(target.y, 0.0)
+	velocity = velocity.move_toward(target, 90.0 * delta)
+	move_and_slide()
+	has_aim = false
+
+
 func respawn() -> void:
 	global_position = spawn_point
 	velocity = Vector3.ZERO
@@ -225,6 +252,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if outside or (_just("neustart") and not online):
 		respawn()
+		return
+	if flying:
+		_move_flight(delta)
 		return
 
 	_coyote -= delta

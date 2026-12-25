@@ -2,7 +2,7 @@ extends RefCounted
 ## Selbst erzeugte Geraeusche. Ein Schuss besteht aus Knall, Wumms, Nachhall und Echos.
 
 const RATE := 44100
-const KINDS := ["pistole", "sniper", "messer", "treffer", "kill", "leer", "zerplatzen", "mag_raus", "mag_rein", "schlitten", "combo"]
+const KINDS := ["pistole", "sniper", "messer", "treffer", "kill", "leer", "zerplatzen", "powerup", "mag_raus", "mag_rein", "schlitten", "combo"]
 
 static var _cache := {}
 
@@ -51,6 +51,10 @@ static func get_stream(kind: String) -> AudioStreamWAV:
 			for i in 9:                                               # prasselnde Stueckchen
 				_noise(wave, rng, 0.04 + i * 0.035 + rng.randf() * 0.02, 0.05, 90.0, 0.4 - i * 0.035, 1.2)
 				_tone(wave, 0.03 + i * 0.03, 0.08, 900.0 + rng.randf() * 1400.0, 500.0, 45.0, 0.14)
+		"powerup":
+			wave = _buffer(0.55)
+			for i in 5:
+				_tone(wave, i * 0.05, 0.3, 440.0 * pow(1.19, i), 520.0 * pow(1.19, i), 11.0, 0.28)
 		"kill":
 			wave = _buffer(0.45)
 			_tone(wave, 0.0, 0.18, 160.0, 60.0, 16.0, 0.6)            # Schlag unter dem Klang

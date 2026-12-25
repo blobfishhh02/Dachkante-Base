@@ -148,5 +148,11 @@ func _run() -> void:
 		_check("Absturz zaehlt", await _wait(func(): return game.roster[game.my_id()].deaths == 1, 5.0))
 		await _pause(1.0)
 	else:
-		await _pause(3.0)
+		await _pause(1.0)
+		var powerups = main.powerups
+		player.global_position = powerups._pads[0].at + Vector3(0, 1.4, 0)
+		player.velocity = Vector3.ZERO
+		_check("Gast bekommt Power-up vom Host", await _wait(func(): return powerups.has("xray"), 5.0))
+		_check("Plattform laedt beim Gast nach", powerups._pads[0].wait > 0.0)
+		await _pause(2.0)
 	_finish()

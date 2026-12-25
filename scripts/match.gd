@@ -22,7 +22,7 @@ const Shatter := preload("res://scripts/shatter.gd")
 
 const PORT := 24545
 const MAX_PLAYERS := 4
-const VERSION := 6
+const VERSION := 7
 const HEALTH := 100
 const RESPAWN_TIME := 2.5
 const ROUND_MINUTES := [3, 5, 10]   # zur Wahl beim Hosten; wer dann die meisten Punkte hat, gewinnt

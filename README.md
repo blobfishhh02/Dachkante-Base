@@ -7,7 +7,7 @@ deathmatch. Built with Godot 4.8; the models are made with Blender 5.3.
 
 ## Download and updates
 
-Every push to `main` makes Vercel run `ci/build.sh`: it exports the Windows version and publishes
+Every push to `main` makes Vercel run `ci/build.sh`: it exports the Windows and Linux (Kubuntu) versions and publishes
 it together with the download page in `web/`. The game compares its own build with `version.json`
 on that page at every start, downloads the new `Ledgefire.pck` if they differ and restarts
 (`scripts/updater.gd`). Run from the project in Godot, the updater does nothing.

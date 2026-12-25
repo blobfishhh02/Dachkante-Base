@@ -4,7 +4,7 @@
   "buildCommand": "bash ci/build.sh",
   "outputDirectory": "public",
   "headers": [
-    { "source": "/(version.json|Ledgefire.pck|Ledgefire-windows.zip)",
+    { "source": "/(version.json|Ledgefire.pck|Ledgefire-windows.zip|Ledgefire-linux.tar.gz)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ]
 }

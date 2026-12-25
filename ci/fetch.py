@@ -1,5 +1,5 @@
 """Kleine Helfer fuer ci/build.sh (nur Standardbibliothek)."""
-import hashlib, io, json, os, sys, urllib.request, zipfile
+import hashlib, io, json, os, sys, tarfile, urllib.request, zipfile
 
 
 class Remote(io.RawIOBase):
@@ -42,7 +42,18 @@ def unpack(source, names, target):
                     dst.write(chunk)
 
 
+def runnable(info):
+    """tar.gz behaelt das Ausfuehren-Recht, damit man das Spiel nur entpacken und starten muss."""
+    info.mode = 0o755 if info.name.endswith(".x86_64") else 0o644
+    info.uid = info.gid = 0
+    info.uname = info.gname = ""
+    return info
+
+
 def package(build, engine):
+    with tarfile.open("public/Ledgefire-linux.tar.gz", "w:gz") as archive:
+        for name in ("Ledgefire.x86_64", "Ledgefire.pck"):
+            archive.add("out/" + name, "Ledgefire/" + name, filter=runnable)
     with zipfile.ZipFile("public/Ledgefire-windows.zip", "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write("out/Ledgefire.exe", "Ledgefire/Ledgefire.exe")
         archive.write("out/Ledgefire.pck", "Ledgefire/Ledgefire.pck")
@@ -50,7 +61,8 @@ def package(build, engine):
         digest = hashlib.file_digest(file, "sha256").hexdigest()
     with open("public/version.json", "w") as file:
         json.dump({"build": int(build), "engine": engine, "pck": "Ledgefire.pck", "sha256": digest,
-                   "size": os.path.getsize("public/Ledgefire-windows.zip")}, file)
+                   "size": os.path.getsize("public/Ledgefire-windows.zip"),
+                   "size_linux": os.path.getsize("public/Ledgefire-linux.tar.gz")}, file)
 
 
 if sys.argv[1] == "zip":

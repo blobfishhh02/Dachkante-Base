@@ -17,7 +17,8 @@ func _ready() -> void:
 	layer = 20
 	set_process(false)
 	set_process_input(false)
-	if not FileAccess.file_exists("res://build.json"):
+	# Ohne Fenster (z. B. der Starttest beim Bauen) wird nie etwas ausgetauscht.
+	if DisplayServer.get_name() == "headless" or not FileAccess.file_exists("res://build.json"):
 		return
 	var info = JSON.parse_string(FileAccess.get_file_as_string("res://build.json"))
 	if not info is Dictionary:
@@ -69,6 +70,9 @@ func _download(latest: Dictionary) -> void:
 		DirAccess.remove_absolute(fresh)
 		_hide()
 		return
+	if OS.get_name() != "Windows":
+		_swap_and_restart(folder, base, exe)
+		return
 	# Die laufende .pck laesst sich erst nach dem Beenden sicher ersetzen: das macht ein
 	# kleines Skript, das auch gleich neu startet. Nur Dateinamen, damit Umlaute im Pfad nichts stoeren.
 	var script := folder.path_join("update.bat")
@@ -90,6 +94,17 @@ func _download(latest: Dictionary) -> void:
 	file.close()
 	_label.text = "Restarting …"
 	OS.create_process("cmd.exe", ["/c", script.replace("/", "\\")])
+	get_tree().quit()
+
+
+## Linux: nach dem Beenden die .pck tauschen und neu starten. Die Pfade gehen als Argumente an
+## die Shell, Leerzeichen und Umlaute stoeren so nicht.
+func _swap_and_restart(folder: String, base: String, exe: String) -> void:
+	_label.text = "Restarting …"
+	var script := 'i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; ' \
+			+ 'mv -f "$2" "$3"; exec "$4"'
+	OS.create_process("/bin/sh", ["-c", script, "sh", str(OS.get_process_id()),
+			folder.path_join(base + ".pck.new"), folder.path_join(base + ".pck"), exe])
 	get_tree().quit()
 
 

@@ -9,8 +9,7 @@ deathmatch. Built with Godot 4.8; the models are made with Blender 5.3.
 
 The same build step also exports a browser version to `play/`; the website links to it. On phones and
 tablets it shows touch controls (`scripts/touch.gd`): stick on the left, swipe to look, buttons on the
-right. Multiplayer in the browser goes through the relay (see below) and is hidden until its address
-is set. If the web
+right. Multiplayer in the browser goes through the relay (see below). If the web
 export fails, the downloads are still published and the reason is in `web-check.txt`.
 
 ## Download and updates
@@ -73,14 +72,13 @@ kill, or dying, loses the combo. The Desert Eagle needs two hits, the sniper one
 
 ## Online relay
 
-`relay/` is a small Cloudflare Worker that only passes packets between the host and its guests
-(`scripts/relay_peer.gd` is the other end). Setup: in the Cloudflare dashboard create a Worker from
-this GitHub repository with root directory `relay`, then put its address, starting with `wss://`, into
-`URL` in `scripts/relay_peer.gd`. The free plan has a daily limit; once it is used up, online play
-stops until 00:00 UTC.
+`api/relay.js` is a Vercel Function that only passes WebSocket messages between the host and its
+guests (`scripts/relay_peer.gd` is the other end). It is deployed with the website. Rooms live in
+the memory of the running instance: with little traffic everyone reaches the same one, otherwise the
+game retries. Vercel cuts connections after five minutes, so the game reconnects shortly before.
 
-To run it locally: `npx wrangler dev` in `relay/`, then start the game with
-`-- --relay=ws://127.0.0.1:8787`.
+To run it locally, start `api/relay.js` with Node (it exports the server, so call `.listen(8787)`),
+then start the game with `-- --relay=ws://127.0.0.1:8787`.
 
 ## Power-ups
 

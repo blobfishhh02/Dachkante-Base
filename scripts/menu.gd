@@ -103,7 +103,7 @@ func _make_theme() -> Theme:
 	_font_bold = PixelFont.bold()
 	var theme := Theme.new()
 	theme.default_font = _font
-	theme.default_font_size = 20
+	theme.default_font_size = PixelFont.size(30) if Settings.touch else 20     # am Handy lesbar
 
 	var clear := Color(0, 0, 0, 0)
 	theme.set_stylebox("normal", "Button", _flat(clear))
@@ -359,7 +359,8 @@ func _build_online() -> void:
 		_title(_message, 20, CYAN)
 	_gap(20)
 	_button("Back", func(): game.leave(); _message = ""; show_screen(Screen.MAIN))
-	name_edit.grab_focus()
+	if not Settings.touch:       # sonst springt am Handy sofort die Tastatur auf
+		name_edit.grab_focus()
 
 
 ## Nach "Host Game" oder "Join": Fehler zeigen, oder warten, bis die Runde beginnt.
@@ -617,7 +618,7 @@ func _row(parent: Control, text: String, control: Control) -> void:
 	label.text = text
 	label.custom_minimum_size = Vector2(400, 0)
 	row.add_child(label)
-	control.custom_minimum_size = Vector2(300, 0)
+	control.custom_minimum_size = Vector2(300, 56 if Settings.touch else 0)     # mit dem Daumen treffbar
 	row.add_child(control)
 	parent.add_child(row)
 
@@ -652,12 +653,13 @@ func _build_settings() -> void:
 	general.name = "General"
 	general.add_theme_constant_override("separation", 14)
 	tabs.add_child(general)
-	_slider(general, "Mouse sensitivity", "sensitivity", 0.2, 3.0, 0.05)
+	_slider(general, "Look sensitivity" if Settings.touch else "Mouse sensitivity", "sensitivity", 0.2, 3.0, 0.05)
 	_slider(general, "Field of view", "fov", 60.0, 100.0, 1.0)
 	_check(general, "Always sprint", "always_sprint")
 	_check(general, "Camera effects (tilt, bob)", "camera_effects")
-	_check(general, "Invert mouse Y", "invert_y")
-	_check(general, "Fullscreen", "fullscreen")
+	_check(general, "Invert look Y" if Settings.touch else "Invert mouse Y", "invert_y")
+	if not Settings.touch:
+		_check(general, "Fullscreen", "fullscreen")
 
 	tabs.current_tab = _tab
 	tabs.tab_changed.connect(func(i): _tab = i)

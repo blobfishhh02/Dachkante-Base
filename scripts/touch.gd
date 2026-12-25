@@ -216,6 +216,8 @@ func _process(_delta: float) -> void:
 	elif _aim_on and weapons.slot != Weapons.SNIPER:
 		_aim_on = false
 		Input.action_release("zielen")
+	# Hochkant darf kein Tippen zum verdeckten Menue durchkommen.
+	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP if _portrait() else Control.MOUSE_FILTER_IGNORE
 	_canvas.queue_redraw()
 
 

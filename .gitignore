@@ -8,3 +8,4 @@ out/
 public/
 build.json
 .vercel/
+node_modules/

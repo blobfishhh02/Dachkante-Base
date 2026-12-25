@@ -105,7 +105,8 @@ func _ready() -> void:
 		add_child(touch)
 		# Handys sind langsamer: etwas groeber rechnen, die Schrift bleibt scharf.
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
-		get_viewport().scaling_3d_scale = 0.75
+		_scale_3d()
+		get_viewport().size_changed.connect(_scale_3d)
 	hud.visible = false
 	set_map(Maps.CITY)
 	for arg in OS.get_cmdline_user_args():
@@ -119,6 +120,12 @@ func _ready() -> void:
 			game.host()
 		elif arg.begins_with("--join="):
 			game.join(arg.trim_prefix("--join="))
+
+
+## Handys haben sehr feine Bildschirme: die Welt hoechstens in 720 Zeilen rechnen.
+func _scale_3d() -> void:
+	var height := get_window().size.y
+	get_viewport().scaling_3d_scale = minf(0.75, 720.0 / maxf(height, 1.0))
 
 
 func _take_photo(path: String) -> void:

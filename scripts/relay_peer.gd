@@ -1,25 +1,35 @@
 extends MultiplayerPeerExtension
-## Mehrspieler ueber das Relay in relay/ (WebSocket). Fuer Godot verhaelt er sich wie ENet:
+## Mehrspieler ueber das Relay in api/relay.js (WebSocket). Fuer Godot verhaelt er sich wie ENet:
 ## der Host ist die 1, Gaeste reden nur mit ihm und er reicht weiter. Das geht auch im Browser.
-## Pakete werden gesammelt und hoechstens 30 Mal je Sekunde verschickt, weil Cloudflare jede
-## Nachricht zaehlt.
+## Pakete werden gesammelt und hoechstens 30 Mal je Sekunde verschickt.
+## Vercel trennt jede Verbindung nach fuenf Minuten: kurz vorher wird eine neue aufgebaut, die den
+## Platz uebernimmt. Bricht sie von selbst ab, wird ebenfalls neu verbunden.
 
 signal opened       # der Raum steht, bzw. man ist drin
 
-## Adresse des eigenen Workers, z. B. "wss://ledgefire-relay.NAME.workers.dev".
-## Solange sie leer ist, gibt es kein Online-Spiel (im Browser dann gar keinen Mehrspieler).
-const URL := ""
+const URL := "wss://ledgefire.vercel.app/api/relay"
 const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"    # ohne I, O, 0 und 1
 const CODE_LENGTH := 5
 const FLUSH_MSEC := 33
 const PING_MSEC := 20000
-const CONNECT_MSEC := 10000
+const CONNECT_MSEC := 15000
+const ROTATE_MSEC := 270000     # neu verbinden, bevor Vercel nach 300 s trennt
+const RETRY_MSEC := 700
+const LOST_MSEC := 12000        # so lange wird nach einem Abbruch neu versucht
+const JOIN_TRIES := 6           # der Raum kann auf einer anderen Instanz liegen
 const HEADER := 10
 
 var code := ""
 var error_text := ""      # warum die Verbindung nicht (mehr) steht, soweit das Relay es sagt
 
-var _socket := WebSocketPeer.new()
+var _socket: WebSocketPeer
+var _next: WebSocketPeer      # die neue Verbindung, waehrend die alte noch laeuft
+var _token := ""              # Schluessel, um den eigenen Platz wieder zu uebernehmen
+var _ready := false           # das Relay hat diese Verbindung angenommen
+var _connected_at := 0
+var _tried_at := 0
+var _lost_at := 0             # 0: nichts verloren
+var _tries := 0
 var _status := MultiplayerPeer.CONNECTION_DISCONNECTED
 var _id := 0
 var _host := false
@@ -40,6 +50,14 @@ static func address() -> String:
 		if arg.begins_with("--relay="):
 			return arg.trim_prefix("--relay=")
 	return URL
+
+
+## "--rotate=3000" verbindet zum Testen schon nach 3 s neu.
+static func rotate_msec() -> int:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rotate="):
+			return int(arg.trim_prefix("--rotate="))
+	return ROTATE_MSEC
 
 
 static func new_code() -> String:
@@ -64,40 +82,105 @@ func open(room: String, hosting: bool) -> Error:
 	code = room
 	_host = hosting
 	_id = 1 if hosting else 0
-	_socket.inbound_buffer_size = 1 << 19
-	_socket.outbound_buffer_size = 1 << 19
-	var result := _socket.connect_to_url("%s/room/%s%s" % [address(), room, "?host" if hosting else ""])
+	_socket = _dial()
+	var result := OK if _socket else ERR_CANT_CONNECT
 	if result == OK:
 		_status = MultiplayerPeer.CONNECTION_CONNECTING
 		_started = Time.get_ticks_msec()
 	return result
 
 
+## Neue Verbindung; mit Schluessel uebernimmt sie den alten Platz.
+func _dial() -> WebSocketPeer:
+	var socket := WebSocketPeer.new()
+	socket.inbound_buffer_size = 1 << 19
+	socket.outbound_buffer_size = 1 << 19
+	var query := "?room=%s&role=%s" % [code, "host" if _host else "join"]
+	if _token:
+		query += "&id=%d&token=%s" % [_id, _token]
+	_tried_at = Time.get_ticks_msec()
+	return socket if socket.connect_to_url(address() + query) == OK else null
+
+
 func _poll() -> void:
 	if _status == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return
-	_socket.poll()
 	var now := Time.get_ticks_msec()
-	while _socket.get_available_packet_count() > 0:
-		var data := _socket.get_packet()
-		if _socket.was_string_packet():
-			_control(data.get_string_from_utf8())
-		else:
-			_unpack(data)
-		if _status == MultiplayerPeer.CONNECTION_DISCONNECTED:
-			return
-	var state := _socket.get_ready_state()
-	if state == WebSocketPeer.STATE_CLOSED:
-		_status = MultiplayerPeer.CONNECTION_DISCONNECTED
-	elif _status == MultiplayerPeer.CONNECTION_CONNECTING and now - _started > CONNECT_MSEC:
-		error_text = "Can't reach the online server."
-		_close()
-	elif state == WebSocketPeer.STATE_OPEN:
+	if _next:
+		_next.poll()     # gelesen wird sie erst, wenn die alte fertig ist
+	if _socket:
+		var socket := _socket
+		socket.poll()
+		while socket == _socket and socket.get_available_packet_count() > 0:
+			var data := socket.get_packet()
+			if socket.was_string_packet():
+				_control(data.get_string_from_utf8())
+			else:
+				_unpack(data)
+			if _status == MultiplayerPeer.CONNECTION_DISCONNECTED:
+				return
+	if _status == MultiplayerPeer.CONNECTION_CONNECTING:
+		_poll_connecting(now)
+	else:
+		_poll_connected(now)
+
+
+func _poll_connecting(now: int) -> void:
+	if now - _started > CONNECT_MSEC or (not _socket and _tries >= JOIN_TRIES):
+		if error_text == "":
+			error_text = "Can't reach the online server."
+		_drop()
+	elif not _socket:
+		if now - _tried_at >= RETRY_MSEC:
+			_socket = _dial()
+			_tries += 1
+	elif _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+		_drop()
+
+
+func _poll_connected(now: int) -> void:
+	var alive := _socket != null and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN
+	if _next and _next.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+		_next = null
+	# Die alte Verbindung ist weg: die neue rueckt nach, sobald sie steht.
+	if _next and (not _socket or _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED):
+		_switch()
+		return
+	if _socket and _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+		_socket = null
+		_ready = false
+	if (not _ready or not alive) and _lost_at == 0 and not _socket:
+		_lost_at = now
+	if _lost_at and now - _lost_at > LOST_MSEC:
+		_drop()
+		return
+	var due := not _socket or (_ready and now - _connected_at > rotate_msec())
+	if due and not _next and now - _tried_at >= RETRY_MSEC:
+		_next = _dial()
+	if alive and _ready:
 		if now - _flushed >= FLUSH_MSEC:
 			_flush()
 		if now - _pinged >= PING_MSEC:
 			_pinged = now
 			_socket.send_text("ping")
+
+
+func _switch() -> void:
+	if _socket:
+		_socket.close()
+	_socket = _next
+	_next = null
+	_ready = false
+
+
+## Endgueltig getrennt.
+func _drop() -> void:
+	for socket in [_socket, _next]:
+		if socket:
+			socket.close()
+	_socket = null
+	_next = null
+	_status = MultiplayerPeer.CONNECTION_DISCONNECTED
 
 
 func _control(text: String) -> void:
@@ -107,10 +190,21 @@ func _control(text: String) -> void:
 	match data.get("t"):
 		"welcome":
 			_id = int(data.id)
-			_status = MultiplayerPeer.CONNECTION_CONNECTED
-			if not _host:
-				peer_connected.emit(1)
-			opened.emit()
+			_token = str(data.token)
+			_ready = true
+			_lost_at = 0
+			_connected_at = Time.get_ticks_msec()
+			if _status == MultiplayerPeer.CONNECTION_CONNECTING:
+				_status = MultiplayerPeer.CONNECTION_CONNECTED
+				error_text = ""
+				if not _host:
+					peer_connected.emit(1)
+				opened.emit()
+		"moved":         # die neue Verbindung hat uebernommen
+			if _next:
+				_switch()
+		"end":           # hinausgeworfen, oder der Host ist gegangen
+			_drop()
 		"join":
 			if _refuse:
 				_disconnect_peer(int(data.id), true)
@@ -119,9 +213,15 @@ func _control(text: String) -> void:
 		"leave":
 			peer_disconnected.emit(int(data.id))
 		"error":
-			error_text = str(data.get("reason", ""))
+			var reason := str(data.get("reason", ""))
 			_socket.close()
-			_status = MultiplayerPeer.CONNECTION_DISCONNECTED
+			_socket = null
+			_ready = false
+			if _status == MultiplayerPeer.CONNECTION_CONNECTING:
+				error_text = reason
+				# Nur beim Beitreten lohnt ein neuer Versuch.
+				if _host or reason != "No game with that code.":
+					_drop()
 
 
 func _unpack(data: PackedByteArray) -> void:
@@ -136,7 +236,8 @@ func _unpack(data: PackedByteArray) -> void:
 
 
 func _flush() -> void:
-	if _outgoing.get_size() == 0 or _socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
+	if _outgoing.get_size() == 0 or not _ready or not _socket \
+			or _socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return
 	_socket.send(_outgoing.data_array)
 	_outgoing.clear()
@@ -228,7 +329,8 @@ func _get_connection_status() -> MultiplayerPeer.ConnectionStatus:
 
 func _disconnect_peer(peer: int, force: bool) -> void:
 	_flush()
-	_socket.send_text(JSON.stringify({"t": "kick", "id": peer}))
+	if _socket:
+		_socket.send_text(JSON.stringify({"t": "kick", "id": peer}))
 	if not force:
 		peer_disconnected.emit(peer)
 
@@ -237,7 +339,8 @@ func _close() -> void:
 	if _status == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return
 	_flush()
-	_socket.close()
-	_socket.poll()
-	_status = MultiplayerPeer.CONNECTION_DISCONNECTED
+	if _socket and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_socket.send_text(JSON.stringify({"t": "bye"}))
+		_socket.poll()
+	_drop()
 	_incoming.clear()

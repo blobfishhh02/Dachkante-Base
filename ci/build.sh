@@ -16,6 +16,8 @@ python3 ci/fetch.py remote "$RELEASE/Godot_v$VERSION-stable_export_templates.tpz
 	templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe
 
 printf '{"build": %s, "url": "%s"}\n' "$BUILD" "$URL" > build.json
+# Die Pakete des Relays (api/relay.js) gehoeren nicht ins Spiel.
+for dir in node_modules api; do if [ -d "$dir" ]; then touch "$dir/.gdignore"; fi; done
 "$GODOT" --headless --path . --import
 "$GODOT" --headless --path . --export-release "Windows Desktop" out/Ledgefire.exe
 test -f out/Ledgefire.exe && test -f out/Ledgefire.pck

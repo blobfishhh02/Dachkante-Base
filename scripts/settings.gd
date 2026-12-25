@@ -64,7 +64,8 @@ static func apply() -> void:
 		InputMap.action_erase_events(action)
 		if not (touch and binds[action] < FIRST_KEY):
 			InputMap.action_add_event(action, _event(binds[action]))
-	if DisplayServer.get_name() != "headless":
+	# Am Handy schaltet das Spiel selbst auf Vollbild; hier wuerde es das gleich wieder beenden.
+	if DisplayServer.get_name() != "headless" and not touch:
 		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if values.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN) != values.fullscreen:
 			DisplayServer.window_set_mode(mode)

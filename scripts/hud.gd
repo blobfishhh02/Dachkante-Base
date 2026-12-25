@@ -277,7 +277,7 @@ func _draw_powerups(view: Vector2) -> void:
 func _draw_feed(view: Vector2) -> void:
 	var size := PixelFont.size(18)
 	var gap := 16.0
-	var y := 36.0
+	var y := 240.0 if Settings.touch else 36.0     # am Handy liegen oben rechts die Waffenknoepfe
 	for entry in _feed:
 		var fade := minf(1.0, entry[1])
 		var widths: Array = entry[0].map(func(part):

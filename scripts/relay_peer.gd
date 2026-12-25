@@ -9,6 +9,7 @@ signal opened       # der Raum steht, bzw. man ist drin
 
 const URL := "wss://ledgefire.vercel.app/api/relay"
 const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"    # ohne I, O, 0 und 1
+const NEW_LETTERS := "ABCDEFHJKLMNPRSTUVWXYZ234579"    # neue Codes: ohne G, Q, 6 und 8, in der Pixelschrift zu leicht verwechselt
 const CODE_LENGTH := 5
 const FLUSH_MSEC := 33
 const PING_MSEC := 20000
@@ -63,7 +64,7 @@ static func rotate_msec() -> int:
 static func new_code() -> String:
 	var result := ""
 	for i in CODE_LENGTH:
-		result += CODE_LETTERS[randi() % CODE_LETTERS.length()]
+		result += NEW_LETTERS[randi() % NEW_LETTERS.length()]
 	return result
 
 

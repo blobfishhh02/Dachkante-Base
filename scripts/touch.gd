@@ -21,6 +21,9 @@ var menu: CanvasLayer
 var _canvas: Control
 var _font: Font
 var _fingers := {}              # Finger -> Name des Knopfs, "stick" oder "look"
+# Finger -> letzte Stelle. event.relative taugt im Browser nicht: Godot merkt sich dort die alte
+# Stelle nach der Reihenfolge im Paket statt nach dem Finger, mit zwei Daumen springt die Sicht.
+var _last := {}
 var _stick_origin := Vector2.ZERO
 var _stick := Vector2.ZERO
 var _aim_on := false            # das Zielfernrohr bleibt an, bis man noch einmal tippt
@@ -130,16 +133,19 @@ func _input(event: InputEvent) -> void:
 		else:
 			_release(event.index)
 	elif event is InputEventScreenDrag and _fingers.has(event.index) and _playing():
+		var moved: Vector2 = event.position - _last[event.index]
+		_last[event.index] = event.position
 		if _fingers[event.index] == "stick":
 			_move_stick(event.position)
 		else:
 			# Auch mit dem Finger auf einem Knopf kann man sich umsehen.
-			_look(event.relative)
+			_look(moved)
 
 
 func _press(finger: int, at: Vector2) -> void:
 	var button := _button_at(at)
 	_fingers[finger] = button
+	_last[finger] = at
 	if button == "stick":
 		_stick_origin = at
 		_stick = Vector2.ZERO

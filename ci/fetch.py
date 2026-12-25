@@ -51,18 +51,22 @@ def runnable(info):
 
 
 def package(build, engine):
-    with tarfile.open("public/Ledgefire-linux.tar.gz", "w:gz") as archive:
-        for name in ("Ledgefire.x86_64", "Ledgefire.pck"):
-            archive.add("out/" + name, "Ledgefire/" + name, filter=runnable)
+    linux = os.path.exists("out/Ledgefire.x86_64")
+    if linux:
+        with tarfile.open("public/Ledgefire-linux.tar.gz", "w:gz") as archive:
+            for name in ("Ledgefire.x86_64", "Ledgefire.pck"):
+                archive.add("out/" + name, "Ledgefire/" + name, filter=runnable)
     with zipfile.ZipFile("public/Ledgefire-windows.zip", "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write("out/Ledgefire.exe", "Ledgefire/Ledgefire.exe")
         archive.write("out/Ledgefire.pck", "Ledgefire/Ledgefire.pck")
     with open("public/Ledgefire.pck", "rb") as file:
         digest = hashlib.file_digest(file, "sha256").hexdigest()
     with open("public/version.json", "w") as file:
-        json.dump({"build": int(build), "engine": engine, "pck": "Ledgefire.pck", "sha256": digest,
-                   "size": os.path.getsize("public/Ledgefire-windows.zip"),
-                   "size_linux": os.path.getsize("public/Ledgefire-linux.tar.gz")}, file)
+        info = {"build": int(build), "engine": engine, "pck": "Ledgefire.pck", "sha256": digest,
+                   "size": os.path.getsize("public/Ledgefire-windows.zip")}
+        if linux:
+            info["size_linux"] = os.path.getsize("public/Ledgefire-linux.tar.gz")
+        json.dump(info, file)
 
 
 if sys.argv[1] == "zip":

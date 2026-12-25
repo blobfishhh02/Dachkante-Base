@@ -29,8 +29,9 @@ set +e
 		templates/linux_release.x86_64
 	cp "$TEMPLATES/linux_release.x86_64" out/Ledgefire.x86_64
 	chmod +x out/Ledgefire.x86_64
-	# Kurz starten, damit keine Version rausgeht, die gar nicht hochkommt.
-	timeout 120 out/Ledgefire.x86_64 --headless --main-pack out/Ledgefire.pck --quit-after 120
+	# Kurz starten, damit keine Version rausgeht, die gar nicht hochkommt. Die fertigen Vorlagen
+	# nehmen kein --main-pack, sie laden die gleichnamige .pck neben sich.
+	timeout 120 out/Ledgefire.x86_64 --headless --quit-after 120
 ) > out/linux.log 2>&1
 status=$?
 set -e

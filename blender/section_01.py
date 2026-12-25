@@ -117,6 +117,18 @@ def fire_escape(f, floors, fh, base, col):
             f.b.beam(f.pos(u - 1.2, z, 0.8), f.pos(u + 1.2, z + fh, 0.8), 0.14, "trim_dark")
 
 
+def solid(center, size):
+    """Massiver Kollisionsquader. Im Netz eines "-colonly"-Objekts zaehlen nur die Waende, innen
+    waere also "frei" und man koennte beim Klettern ins Haus geraten."""
+    solid.count += 1
+    c = Builder(f"Massiv_{solid.count:03}-convcolonly")
+    c.box(center, size, "stone")
+    c.build()
+
+
+solid.count = 0
+
+
 def water_tower(b, col, x, y, z):
     for dx in (-1.1, 1.1):
         for dy in (-1.1, 1.1):
@@ -151,7 +163,7 @@ def roof_stuff(b, col, cx, cy, w, d, top):
     b.box((hx, hy, top + 1.4), (3.4, 3.0, 2.8), "brick_brown")
     b.box((hx, hy, top + 2.9), (3.8, 3.4, 0.2), "roof")
     b.box((hx, hy - 1.53, top + 1.1), (1.1, 0.08, 2.2), "trim_dark")
-    col.box((hx, hy, top + 1.5), (3.6, 3.2, 3.0), "stone")
+    solid((hx, hy, top + 1.5), (3.6, 3.2, 3.0))
     for _ in range(rng.randint(2, 4)):
         x = cx + rng.uniform(-w / 2 + 2, w / 2 - 2)
         y = cy + rng.uniform(-d / 2 + 2, -0.5)
@@ -180,7 +192,7 @@ def roof_stuff(b, col, cx, cy, w, d, top):
         b.box((x, y, top + 7.05), (0.2, 0.2, 0.2), "neon_pink")
 
 
-def building(b, col, cx, cy, w, d, style, floors, streetsides):
+def building(b, col, cx, cy, w, d, style, floors, streetsides, faces="SNEW"):
     """Ein Haus mit Ladenzeile, Fassaden und Dachaufbauten."""
     ground, fh = 4.2, 3.2
     top = CURB + ground + floors * fh
@@ -191,9 +203,9 @@ def building(b, col, cx, cy, w, d, style, floors, streetsides):
     trim = "trim_dark" if wall in ("plaster_cream",) and style == "modern" else "trim_white"
     b.box((cx, cy, (top + CURB) / 2), (w, d, top - CURB), wall)
     b.box((cx, cy, top + 0.03), (w - 0.1, d - 0.1, 0.06), "roof")
-    col.box((cx, cy, top / 2), (w, d, top), "stone")
+    solid((cx, cy, top / 2), (w, d, top))
     escape_side = rng.choice("SNEW") if style == "brick" else None
-    for side in "SNEW":
+    for side in faces:
         f = Facade(b, cx, cy, w, d, side)
         if side in streetsides:
             shopfront(f, "stone")
@@ -364,7 +376,7 @@ for i in (-1, 0, 1):
             building(b, col, cx, cy, 30, 30, "glass", 15, "SNEW")
             base = CURB + 4.2 + 15 * 3.2
             b.box((cx, cy, base + 14), (17, 17, 28), "trim_dark")
-            col.box((cx, cy, base + 14), (17, 17, 28), "stone")
+            solid((cx, cy, base + 14), (17, 17, 28))
             for side in "SNEW":
                 f = Facade(b, cx, cy, 17, 17, side)
                 for fl in range(9):
@@ -431,9 +443,9 @@ col.box((0, -4, CURB + 1.8), (1.4, 1.4, 3.0), "stone")
 # Uhrturm
 tx, ty = 0.0, 11.0
 plaza.box((tx, ty, 2.0), (9, 9, 4), "stone_dark")
-col.box((tx, ty, 2.0), (9, 9, 4), "stone")
+solid((tx, ty, 2.0), (9, 9, 4))
 plaza.box((tx, ty, 23), (7, 7, 38), "brick_sand")
-col.box((tx, ty, 23), (7, 7, 38), "stone")
+solid((tx, ty, 23), (7, 7, 38))
 for side in "SNEW":
     f = Facade(plaza, tx, ty, 7, 7, side)
     fc = Facade(col, tx, ty, 7, 7, side)
@@ -451,12 +463,15 @@ for side in "SNEW":
     for k in range(12):
         a = k * math.pi / 6
         f.box(1.72 * math.sin(a), 38 + 1.72 * math.cos(a), 0.12, 0.26, 0.05, "trim_dark", out=0.32)
-    f.box(0, 42.3, 8.4, 0.7, 0.8, "trim_white")
-    fc.box(0, 42.3, 8.4, 0.7, 0.8, "stone")
-plaza.cyl((tx, ty, 46.6), 5.4, 8.0, "paint_green", seg=4, top_radius=0.2)
+    f.box(0, 42.3, 8.6, 0.7, 0.8, "trim_white")        # 8.6 breit: die Ecken schliessen
+    fc.box(0, 42.3, 8.6, 0.7, 0.8, "stone")
+# Spitzdach: Die Kanten liegen parallel zu den Turmwaenden (ein cyl mit seg=4 waere um 45 Grad verdreht).
+plaza.poly([Vector((tx + sx * half, ty + sy * half, z)) for half, z in ((4.6, 42.6), (0.14, 50.6))
+            for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
+           ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (3, 2, 1, 0), (4, 5, 6, 7)), "paint_green")
 plaza.cyl((tx, ty, 52.1), 0.12, 3.2, "metal", seg=6)
 plaza.blob((tx, ty, 53.9), 0.4, "lamp", jitter=0.0)
-col.box((tx, ty, 44.6), (6.0, 6.0, 4.0), "stone")
+solid((tx, ty, 44.6), (6.0, 6.0, 4.0))
 for x, y in ((-15, -15), (15, -15), (-15, 15), (15, 15), (-15, 0), (15, 0), (-8, -15), (8, -15)):
     tree(plaza, col, x, y)
 for x, y, ax in ((-9, -4, False), (9, -4, False), (-4, -12, True), (4, -12, True)):
@@ -476,15 +491,24 @@ col.build()
 site = Builder("Baustelle")
 col = Builder("Baustelle-colonly")
 bx, by = -PITCH + 9.5, -PITCH + 9.5
+kx, ky, kh = bx - 3.3, by - 3.3, 46.0     # Kranmast
+HOLE = 1.5                                 # halbe Breite der Deckenoeffnung um den Mast
 for fl in range(1, 5):
     z = fl * 3.4
-    site.box((bx, by, z), (14, 14, 0.3), "stone")
-    col.box((bx, by, z), (14, 14, 0.3), "stone")
+    # Die Decke besteht aus vier Stuecken um die Oeffnung, sonst staeche der Kran hindurch.
+    for x0, x1, y0, y1 in ((bx - 7, kx - HOLE, by - 7, by + 7), (kx + HOLE, bx + 7, by - 7, by + 7),
+                           (kx - HOLE, kx + HOLE, by - 7, ky - HOLE), (kx - HOLE, kx + HOLE, ky + HOLE, by + 7)):
+        center, size = ((x0 + x1) / 2, (y0 + y1) / 2, z), (x1 - x0, y1 - y0, 0.3)
+        site.box(center, size, "stone")
+        col.box(center, size, "stone")
+    # Rahmen an der Oeffnung
+    for s in (-1, 1):
+        site.box((kx, ky + s * (HOLE + 0.08), z + 0.2), (2 * HOLE + 0.32, 0.16, 0.12), "rust")
+        site.box((kx + s * (HOLE + 0.08), ky, z + 0.2), (0.16, 2 * HOLE, 0.12), "rust")
 for x in (-6.6, 0, 6.6):
     for y in (-6.6, 0, 6.6):
         site.box((bx + x, by + y, 7.6), (0.4, 0.4, 15.2), "rust")
         col.box((bx + x, by + y, 7.6), (0.4, 0.4, 15.2), "stone")
-kx, ky, kh = bx - 3.3, by - 3.3, 46.0
 for dx in (-0.9, 0.9):
     for dy in (-0.9, 0.9):
         site.box((kx + dx, ky + dy, kh / 2), (0.22, 0.22, kh), "paint_yellow")
@@ -494,6 +518,10 @@ for k in range(int(kh // 2.0)):
     for s in (-0.9, 0.9):
         site.beam((kx + a, ky + s, z), (kx + b2, ky + s, z + 2), 0.1, "paint_yellow")
         site.beam((kx + s, ky + a, z), (kx + s, ky + b2, z + 2), 0.1, "paint_yellow")
+    # Querstreben: damit ist der Mast ein geschlossenes Fachwerk.
+    for s in (-0.9, 0.9):
+        site.box((kx, ky + s, z + 2), (1.8, 0.1, 0.1), "paint_yellow")
+        site.box((kx + s, ky, z + 2), (0.1, 1.8, 0.1), "paint_yellow")
 col.box((kx, ky, kh / 2), (1.9, 1.9, kh), "metal")
 site.box((kx + 0.0, ky, kh + 1.2), (2.4, 2.4, 2.4), "paint_yellow")
 site.box((kx + 1.23, ky, kh + 1.4), (0.08, 1.9, 1.3), "glass")
@@ -519,24 +547,61 @@ for k in range(12):
 site.build()
 col.build()
 
-# ---------------------------------------------------------------- Rand: Platzhalter fuer spaetere Abschnitte
-edge = Builder("Rand_Platzhalter")
-col = Builder("Rand-colonly")
-for side in range(4):
-    p = -102.0
-    while p < 102:
-        w = rng.uniform(14, 22)
-        h = rng.uniform(16, 42)
-        cx, cy = [(p + w / 2, -99), (p + w / 2, 99), (-99, p + w / 2), (99, p + w / 2)][side]
-        sx, sy = (w - 1.0, 18) if side < 2 else (18, w - 1.0)
-        m = rng.choice(["stone", "plaster_blue", "brick_sand", "stone_dark"])
-        edge.box((cx, cy, h / 2), (sx, sy, h), m)
-        col.box((cx, cy, h / 2), (sx, sy, h), "stone")
-        for k in range(1, int(h // 3.4)):
-            edge.box((cx, cy, k * 3.4), (sx + 0.1, sy + 0.1, 1.5), "glass")
-        edge.box((cx, cy, h + 0.2), (sx + 0.5, sy + 0.5, 0.4), "trim_white")
-        p += w
-edge.build()
+# ---------------------------------------------------------------- Rand: geschlossene Haeuserzeile
+# Haus an Haus ohne Luecken, Fassaden zur Stadt. Die unsichtbare Wand ueber den Daechern
+# baut das Spiel selbst (scripts/main.gd).
+FRONT = 90.0    # vorderste Hausfront
+DEPTH = 14.0    # groesste Haustiefe, hinten schliessen alle buendig ab
+SETBACKS = (0.0, 1.5, 3.0, 4.5)     # so weit springt eine Front zurueck
+MID = FRONT + DEPTH / 2
+WALK = SETBACKS[-1] + 3.5           # Gehweg bis unter die hinterste Front
+
+# Gehweg vor der Zeile
+walk = Builder("Rand_Gehweg")
+col = Builder("Rand_Gehweg-colonly")
+for s in (-1, 1):
+    mid = s * (FRONT - 3.0 + WALK / 2)
+    for center, size in (((0, mid, CURB / 2), (2 * (FRONT - 3.0 + WALK), WALK, CURB)),
+                         ((mid, 0, CURB / 2), (WALK, 2 * (FRONT - 3.0), CURB))):
+        walk.box(center, size, "sidewalk")
+        col.box(center, size, "sidewalk")
+walk.build()
+col.build()
+
+# (Name, Richtung zur Stadt, laengs der x-Achse?, Lage quer dazu)
+for name, front, along_x, across in (("Sued", "N", True, -MID), ("Nord", "S", True, MID),
+                                     ("West", "E", False, -MID), ("Ost", "W", False, MID)):
+    b = Builder("Rand_" + name)
+    col = Builder(f"Rand_{name}-colonly")
+    widths = [rng.uniform(12, 18) for _ in range(12)]
+    scale = 2 * FRONT / sum(widths)
+    at, last, back = -FRONT, 0, None
+    for k, width in enumerate(widths):
+        width *= scale
+        style = STYLES[(k + len(name)) % 4]
+        # Nachbarn unterscheiden sich deutlich in Hoehe und Lage.
+        floors = rng.choice([n for n in range(3, 12) if abs(n - last) >= 2])
+        back = rng.choice([x for x in SETBACKS if x != back])
+        if k in (0, len(widths) - 1):
+            back = 0.0      # an den Ecken buendig, sonst steht das Eckhaus als Pfeiler heraus
+        last = floors
+        depth = DEPTH - back
+        middle = math.copysign(FRONT + back + depth / 2, across)
+        cx, cy = (at + width / 2, middle) if along_x else (middle, at + width / 2)
+        w, d = (width, depth) if along_x else (depth, width)
+        faces = front + ("EW" if along_x else "SN")
+        building(b, col, cx, cy, w, d, style, floors, front, faces)
+        at += width
+    b.build()
+    col.build()
+
+# Die vier Ecken schliessen die Zeile.
+b = Builder("Rand_Ecken")
+col = Builder("Rand_Ecken-colonly")
+for k, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+    faces = ("E" if sx < 0 else "W") + ("N" if sy < 0 else "S")
+    building(b, col, sx * MID, sy * MID, DEPTH, DEPTH, STYLES[k], (12, 7, 9, 5)[k], "", faces)
+b.build()
 col.build()
 
 # ---------------------------------------------------------------- Licht, Himmel, Export
@@ -554,7 +619,7 @@ bg.inputs["Color"].default_value = (0.35, 0.55, 0.85, 1)
 bg.inputs["Strength"].default_value = 0.8
 
 for obj in scene.collection.objects:
-    if obj.name.endswith("-colonly"):
+    if obj.name.endswith("colonly"):
         obj.hide_render = True
         obj.hide_set(True)
 
@@ -567,9 +632,9 @@ for obj in scene.collection.objects:
 bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, "models", "section_01.glb"),
                           export_format="GLB", use_selection=True)
 for obj in scene.collection.objects:
-    if obj.name.endswith("-colonly"):
+    if obj.name.endswith("colonly"):
         obj.hide_set(True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "blender", "section_01.blend"))
 
-meshes = [o for o in scene.collection.objects if o.type == "MESH" and not o.name.endswith("-colonly")]
+meshes = [o for o in scene.collection.objects if o.type == "MESH" and not o.name.endswith("colonly")]
 result = {"objects": len(meshes), "faces": sum(len(o.data.polygons) for o in meshes)}

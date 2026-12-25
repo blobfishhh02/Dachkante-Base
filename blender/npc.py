@@ -214,7 +214,7 @@ def build(v):
     build_head(head, v)
     parts["Head"] = head.build(parent=parts["Torso"], origin=(0, 0, 1.52))
 
-    long_sleeve = top in ("jacket", "suit", "hoodie")
+    long_sleeve = top in ("jacket", "suit", "hoodie", "plain")
     thin = 0.88 if f else 1.0
     for tag, s in (("L", -1), ("R", 1)):
         x = lambda offset: s * (shoulder + offset)

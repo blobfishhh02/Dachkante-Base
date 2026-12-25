@@ -6,6 +6,7 @@ signal trick(trick_name: String, points: int)
 signal respawned
 
 const Settings := preload("res://scripts/settings.gd")
+const Characters := preload("res://scripts/characters.gd")
 
 const RUN_SPEED := 14.0
 const WALK_SPEED := 7.0
@@ -33,7 +34,8 @@ const SWING_CLEARANCE := 3.0    # so hoch ueber dem Boden soll der tiefste Punkt
 const SWING_CUSHION := 6.0
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.16
-const WORLD_LIMIT := 115.0
+const WORLD_LIMIT := 140.0
+const BARRIER_LAYER := 16     # unsichtbare Wand am Stadtrand: haelt nur den Koerper auf, nicht Blick und Haken
 const HALF_HEIGHT := 0.9
 const EYE_HEIGHT := 0.65
 const ARM_SCALE := 0.4
@@ -41,6 +43,7 @@ const ARM_REST := Vector3(0.07, -0.07, -0.16)
 
 enum State { NORMAL, WALLRUN, WALLCLIMB, SWING, ZIP, SLIDE, POUND, MANTLE }
 
+var kill_below := -10.0      # tiefer gefallen: zurueck (je nach Map)
 var state := State.NORMAL
 var spawn_point := Vector3.ZERO
 var yaw := 0.0
@@ -49,7 +52,12 @@ var anchor := Vector3.ZERO
 var rope_length := 0.0
 var aim_point := Vector3.ZERO
 var has_aim := false
+var hook_blocked := false     # Klick gilt der Uebungstafel, nicht dem Haken
 var camera: Camera3D
+var controls := true          # false: Menue offen oder tot
+var alive := true
+var online := false           # im Mehrspieler gibt es keinen Neustart
+var hook_equipped := true     # Slot 1
 
 var _coyote := 0.0
 var _wall_coyote := 0.0
@@ -91,10 +99,14 @@ var _rope: MeshInstance3D
 var _hook: MeshInstance3D
 
 
+func apply_character() -> void:
+	Characters.apply_arm(_arm_model, Settings.values.figur)
+
+
 func _ready() -> void:
 	spawn_point = position
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | BARRIER_LAYER
 	floor_snap_length = 0.4
 	floor_max_angle = deg_to_rad(50)
 	wall_min_slide_angle = 0.0
@@ -121,6 +133,7 @@ func _ready() -> void:
 	camera.add_child(_arm_model)
 	for mesh in _arm_model.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	apply_character()
 	_muzzle = Node3D.new()
 	_muzzle.position = (Vector3(0.255, -0.19, -0.62) + ARM_REST) * ARM_SCALE
 	camera.add_child(_muzzle)
@@ -135,6 +148,30 @@ func _ready() -> void:
 	sphere.height = 0.36
 	_hook = _make_mesh(sphere, Color(1.0, 0.2, 0.55))
 	_update_camera(1.0)
+
+
+func _just(action: String) -> bool:
+	return controls and Input.is_action_just_pressed(action)
+
+
+func _held(action: String) -> bool:
+	return controls and Input.is_action_pressed(action)
+
+
+func _move_input() -> Vector2:
+	return Input.get_vector("links", "rechts", "vor", "zurueck") if controls else Vector2.ZERO
+
+
+## Am Haken haengen geht nur, solange der Haken in der Hand ist (Slot 1).
+func _hook_held() -> bool:
+	return hook_equipped and _held("haken")
+
+
+func set_hook_equipped(value: bool) -> void:
+	hook_equipped = value
+	_arm_model.visible = value
+	_hook_buffer = 0.0
+	_zip_buffer = 0.0
 
 
 func _make_mesh(mesh: PrimitiveMesh, color: Color) -> MeshInstance3D:
@@ -157,6 +194,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var speed: float = 0.0022 * Settings.values.sensitivity
 		var invert := -1.0 if Settings.values.invert_y else 1.0
+		if not controls:
+			return
+		speed *= camera.fov / float(Settings.values.fov) if camera.fov < 40.0 else 1.0    # ruhiger im Zielfernrohr
 		yaw = wrapf(yaw - event.screen_relative.x * speed, -PI, PI)
 		pitch = clampf(pitch - event.screen_relative.y * speed * invert, -1.5, 1.5)
 
@@ -175,8 +215,15 @@ func respawn() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Input.is_action_just_pressed("neustart") or global_position.y < -10 \
-			or absf(global_position.x) > WORLD_LIMIT or absf(global_position.z) > WORLD_LIMIT:
+	if not alive:
+		velocity = Vector3.ZERO
+		return
+	var outside := global_position.y < kill_below \
+			or absf(global_position.x) > WORLD_LIMIT or absf(global_position.z) > WORLD_LIMIT
+	if outside and online:
+		get_parent().get_node("Match").report_fall()
+		return
+	if outside or (_just("neustart") and not online):
 		respawn()
 		return
 
@@ -189,14 +236,14 @@ func _physics_process(delta: float) -> void:
 	_super_window -= delta
 	_slide_boost_lock -= delta
 	_state_time += delta
-	if Input.is_action_just_pressed("sprung"):
+	if _just("sprung"):
 		_buffer = JUMP_BUFFER
-	if Input.is_action_just_pressed("haken"):
+	if hook_equipped and not hook_blocked and _just("haken"):
 		_hook_buffer = HOOK_BUFFER
-	if Input.is_action_just_pressed("zip"):
+	if hook_equipped and _just("zip"):
 		_zip_buffer = HOOK_BUFFER
 
-	var input := Input.get_vector("links", "rechts", "vor", "zurueck")
+	var input := _move_input()
 	var wish := (Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)).limit_length(1.0)
 
 	_update_aim(delta)
@@ -208,7 +255,7 @@ func _physics_process(delta: float) -> void:
 
 	_handle_dash(wish)
 	# Strg bricht einen Dash in der Luft ab und stampft sofort.
-	if _dash_time > 0.0 and not is_on_floor() and Input.is_action_just_pressed("rutschen") \
+	if _dash_time > 0.0 and not is_on_floor() and _just("rutschen") \
 			and _ground_distance(6.0) >= 4.5:
 		_dash_time = 0.0
 		_set_state(State.POUND)
@@ -272,7 +319,7 @@ func _look() -> Vector3:
 
 
 func _target_speed() -> float:
-	var fast: bool = Settings.values.always_sprint != Input.is_action_pressed("sprint")
+	var fast: bool = Settings.values.always_sprint != _held("sprint")
 	return RUN_SPEED if fast else WALK_SPEED
 
 
@@ -405,11 +452,11 @@ func _move_normal(delta: float, wish: Vector3, input: Vector2) -> void:
 		return
 
 	if on_floor:
-		if Input.is_action_just_pressed("rutschen") and _horizontal().length() > 6.0:
+		if _just("rutschen") and _horizontal().length() > 6.0:
 			_start_slide()
 	else:
 		# Stampfer nur aus der Hoehe, knapp ueber dem Boden heisst Strg "gleich rutschen".
-		if Input.is_action_just_pressed("rutschen") and _ground_distance(6.0) >= 4.5:
+		if _just("rutschen") and _ground_distance(6.0) >= 4.5:
 			_set_state(State.POUND)
 		else:
 			_try_walls(wish, input)
@@ -460,7 +507,7 @@ func _move_slide(delta: float, wish: Vector3) -> void:
 	if _buffer > 0.0 and can_stand:
 		_set_state(State.NORMAL)
 		_jump(wish)
-	elif can_stand and (not Input.is_action_pressed("rutschen") or flat.length() < 5.0):
+	elif can_stand and (not _held("rutschen") or flat.length() < 5.0):
 		_set_state(State.NORMAL)
 	elif not can_stand and flat.length() < 5.0:
 		var push := _look_flat() * 5.0
@@ -599,18 +646,20 @@ func _update_aim(delta: float) -> void:
 
 func _handle_hook() -> void:
 	if state == State.SWING:
-		if not Input.is_action_pressed("haken"):
+		if not _hook_held():
 			_release_swing(4.0)
 		elif _buffer > 0.0:
 			_buffer = 0.0
 			_release_swing(9.0)
+	elif state == State.ZIP and not hook_equipped:
+		_set_state(State.NORMAL)    # Waffe gezogen: Zip bricht ab
 	if has_aim and _zip_buffer > 0.0:
 		_zip_buffer = 0.0
 		anchor = aim_point
 		_refresh_moves()
 		_set_state(State.ZIP)
 		trick.emit("Zip", 35)
-	elif has_aim and state != State.SWING and _hook_buffer > 0.0 and Input.is_action_pressed("haken"):
+	elif has_aim and state != State.SWING and _hook_buffer > 0.0 and _hook_held():
 		_hook_buffer = 0.0
 		anchor = aim_point
 		rope_length = global_position.distance_to(anchor)
@@ -648,7 +697,7 @@ func _move_swing(delta: float, wish: Vector3) -> void:
 	velocity.y -= SWING_GRAVITY * (1.15 if velocity.y < 0.0 else 1.0) * delta
 	var n := (global_position - anchor).normalized()
 	var look := _look_flat()
-	var input := Input.get_vector("links", "rechts", "vor", "zurueck")
+	var input := _move_input()
 
 	# Anschwung entlang des Bogens, auch ohne Taste. W gibt mehr, S bremst.
 	if input.y > 0.0:
@@ -727,7 +776,7 @@ func _move_zip(delta: float) -> void:
 # ------------------------------------------------------------ Dash
 
 func _handle_dash(wish: Vector3) -> void:
-	if not Input.is_action_just_pressed("dash") or not _dash_ready:
+	if not _just("dash") or not _dash_ready:
 		return
 	var dir := wish.normalized() if wish != Vector3.ZERO else _look_flat()
 	_dash_exit_speed = maxf(_horizontal().length(), RUN_SPEED + 4.0)
@@ -748,7 +797,7 @@ func _after_move() -> void:
 		_wall_lock = 0.0
 		if not _was_on_floor:
 			_dip = -clampf((_fall_speed - 8.0) * 0.01, 0.0, 0.35)
-			if state == State.NORMAL and Input.is_action_pressed("rutschen") and _horizontal().length() > 8.0:
+			if state == State.NORMAL and _held("rutschen") and _horizontal().length() > 8.0:
 				_start_slide()
 		if state == State.POUND:
 			_super_window = 0.35
@@ -796,7 +845,7 @@ func _update_camera(delta: float) -> void:
 		elif state == State.SLIDE:
 			roll = 0.05
 		else:
-			roll = -Input.get_axis("links", "rechts") * 0.018
+			roll = -_move_input().x * 0.018
 		if is_on_floor() and state == State.NORMAL and _horizontal().length() > 2.0:
 			_bob += delta * _horizontal().length() * 0.75
 			bob = sin(_bob) * 0.035
@@ -810,8 +859,8 @@ func _update_camera(delta: float) -> void:
 		fov += clampf((velocity.length() - RUN_SPEED) * 0.55, 0.0, 16.0)
 	camera.fov = lerpf(camera.fov, fov, minf(1.0, 5.0 * delta))
 
-	# Arm: hebt sich beim Haken und wippt beim Laufen leicht mit.
+	# Arm: hebt sich beim Haken, beim Laufen bleibt er ruhig.
 	var hooked := state == State.SWING or state == State.ZIP
-	var lift := Vector3(-0.04, 0.08, -0.04) if hooked else Vector3(0, bob * 0.5, 0)
+	var lift := Vector3(-0.04, 0.08, -0.04) if hooked else Vector3.ZERO
 	var arm_pos := (ARM_REST + lift) * ARM_SCALE
 	_arm_model.position = _arm_model.position.lerp(arm_pos, blend)

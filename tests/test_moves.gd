@@ -147,7 +147,7 @@ func _run() -> void:
 	# Echte Tastendruecke (nicht nur Aktionen) muessen ankommen.
 	await _place(Vector3(-4, 1.2, 20), 0.0)
 	for pair in [["vor", KEY_W], ["zurueck", KEY_S], ["links", KEY_A], ["rechts", KEY_D],
-			["sprung", KEY_SPACE], ["rutschen", KEY_CTRL], ["dash", KEY_E], ["neustart", KEY_R]]:
+			["sprung", KEY_SPACE], ["rutschen", KEY_CTRL], ["dash", KEY_E], ["neustart", KEY_BACKSPACE], ["nachladen", KEY_R], ["slot3", KEY_3], ["inspizieren", KEY_F]]:
 		_key(pair[1])
 		await process_frame
 		await process_frame

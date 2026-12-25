@@ -2,26 +2,56 @@ extends CanvasLayer
 ## Hauptmenue, Pausenmenue und Einstellungen.
 
 signal restart_requested
+signal map_chosen(index: int)
 signal playing_changed(playing: bool)
 
 const Settings := preload("res://scripts/settings.gd")
 const Player := preload("res://scripts/player.gd")
+const Weapons := preload("res://scripts/weapons.gd")
+const Match := preload("res://scripts/match.gd")
+const Skins := preload("res://scripts/skins.gd")
+const Characters := preload("res://scripts/characters.gd")
+const Avatar := preload("res://scripts/avatar.gd")
+const PixelFont := preload("res://scripts/pixelfont.gd")
+const Maps := preload("res://scripts/maps.gd")
 
-enum Screen { NONE, MAIN, PAUSE, SETTINGS }
+enum Screen { NONE, MAIN, PAUSE, SETTINGS, ONLINE, SKINS, CHARACTER, PRACTICE }
+
+# Ein dunkler Balken links mit schraeger pinker Kante, keine runden Ecken.
+const INK := Color(0.05, 0.06, 0.1)
+const PAPER := Color(0.91, 0.91, 0.93)
+const PINK := Color(1.0, 0.25, 0.55)
+const PINK_FILL := Color(0.85, 0.18, 0.45)
+const CYAN := Color(0.3, 0.9, 0.95)
+const GREY := Color(0.6, 0.61, 0.68)
+const SLANT := 130.0          # so viel schmaler ist der Balken unten als oben
 
 var player: Player
+var weapons: Weapons
+var game: Match
 
+var practicing := false       # Uebungsmodus gestartet
+var chosen_map := 0            # eigene Wahl fuer Uebung und Hosten
+var _map := 0                  # gerade geladene Map, fuer die Kamera im Hintergrund
 var _screen := Screen.MAIN
 var _back_to := Screen.MAIN
 var _root: Control
 var _shade: ColorRect
 var _panel: PanelContainer
+var _holder: Control          # Balken samt Inhalt, faehrt beim Oeffnen herein
+var _backdrop: Control
+var _width := 0.0             # gezeichnete Breite, gleitet zur Breite des Inhalts
 var _box: VBoxContainer
 var _waiting_for := ""
 var _bind_buttons := {}
 var _tab := 0
 var _orbit: Camera3D
 var _angle := 0.6
+var _message := ""
+var _preview: Node3D
+var _skin_weapon := 0
+var _font: Font
+var _font_bold: Font
 
 
 func _ready() -> void:
@@ -40,35 +70,139 @@ func _ready() -> void:
 	_shade = ColorRect.new()
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_shade)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(center)
+	_holder = Control.new()
+	_holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_holder)
+	_backdrop = Control.new()
+	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop.draw.connect(_draw_backdrop)
+	_holder.add_child(_backdrop)
 	_panel = PanelContainer.new()
-	center.add_child(_panel)
+	_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_panel.custom_minimum_size.x = 620
+	_holder.add_child(_panel)
 	show_screen(Screen.MAIN)
 
 
+func _flat(color: Color, left := 14.0, top := 6.0) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.content_margin_left = left
+	style.content_margin_right = 14
+	style.content_margin_top = top
+	style.content_margin_bottom = top
+	return style
+
+
 func _make_theme() -> Theme:
+	_font = PixelFont.regular()
+	_font_bold = PixelFont.bold()
 	var theme := Theme.new()
-	theme.default_font_size = 22
-	var styles := {"normal": Color(0.13, 0.15, 0.2), "hover": Color(0.85, 0.18, 0.45),
-		"pressed": Color(0.65, 0.12, 0.34), "focus": Color(1, 1, 1, 0)}
-	for key in styles:
-		var style := StyleBoxFlat.new()
-		style.bg_color = styles[key]
-		style.set_corner_radius_all(8)
-		style.set_content_margin_all(10)
-		if key == "focus":
-			style.draw_center = false
-			style.set_border_width_all(2)
-			style.border_color = Color(0.3, 0.9, 0.95)
-		theme.set_stylebox(key, "Button", style)
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color(0.06, 0.07, 0.11, 0.92)
-	panel.set_corner_radius_all(14)
-	panel.set_content_margin_all(34)
+	theme.default_font = _font
+	theme.default_font_size = 20
+
+	var clear := Color(0, 0, 0, 0)
+	theme.set_stylebox("normal", "Button", _flat(clear))
+	theme.set_stylebox("hover", "Button", _flat(PINK_FILL))
+	var focus := _flat(clear)
+	focus.set_border_width_all(2)
+	focus.border_color = CYAN
+	theme.set_stylebox("focus", "Button", focus)
+	theme.set_stylebox("pressed", "Button", _flat(Color(0.65, 0.12, 0.34)))
+	# "disabled" markiert den offenen Reiter (Waffenwahl).
+	var open := _flat(clear)
+	open.border_width_bottom = 4
+	open.border_color = PINK
+	theme.set_stylebox("disabled", "Button", open)
+	theme.set_color("font_color", "Button", PAPER)
+	theme.set_color("font_disabled_color", "Button", Color.WHITE)
+	for state in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		theme.set_color(state, "Button", Color.WHITE)
+
+	# Tastenbelegung: als Feld erkennbar, auch ohne Maus darauf.
+	theme.set_type_variation("KeyButton", "Button")
+	theme.set_stylebox("normal", "KeyButton", _flat(Color(1, 1, 1, 0.07)))
+
+	theme.set_color("font_color", "Label", PAPER)
+	theme.set_stylebox("panel", "TabContainer", _flat(clear, 0.0, 16.0))
+	theme.set_stylebox("tabbar_background", "TabContainer", _flat(clear, 0.0, 0.0))
+	theme.set_stylebox("tab_selected", "TabContainer", open)
+	theme.set_stylebox("tab_unselected", "TabContainer", _flat(clear))
+	theme.set_stylebox("tab_hovered", "TabContainer", _flat(Color(1, 1, 1, 0.07)))
+	theme.set_stylebox("tab_focus", "TabContainer", _flat(clear))
+	theme.set_color("font_selected_color", "TabContainer", Color.WHITE)
+	theme.set_color("font_unselected_color", "TabContainer", GREY)
+	theme.set_color("font_hovered_color", "TabContainer", PAPER)
+
+	theme.set_stylebox("normal", "LineEdit", _flat(Color(1, 1, 1, 0.07)))
+	var typing := _flat(clear)
+	typing.set_border_width_all(2)
+	typing.border_color = CYAN
+	theme.set_stylebox("focus", "LineEdit", typing)
+	theme.set_color("font_color", "LineEdit", PAPER)
+	theme.set_color("caret_color", "LineEdit", CYAN)
+
+	# Schalter sollen nicht den gelben Balken der Knoepfe erben.
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		theme.set_stylebox(state, "CheckButton", _flat(clear, 0.0))
+	theme.set_stylebox("focus", "CheckButton", _flat(Color(1, 1, 1, 0.07), 0.0))
+
+	theme.set_stylebox("slider", "HSlider", _flat(Color(1, 1, 1, 0.15), 0.0, 2.0))
+	theme.set_stylebox("grabber_area", "HSlider", _flat(PINK, 0.0, 2.0))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", _flat(PINK, 0.0, 2.0))
+
+	# Den Balken selbst zeichnet _draw_backdrop; rechts bleibt Platz fuer die Schraege.
+	var panel := _flat(Color(0, 0, 0, 0), 80.0, 40.0)
+	panel.content_margin_right = SLANT + 30.0
 	theme.set_stylebox("panel", "PanelContainer", panel)
 	return theme
+
+
+## Schraeger Balken: oben breit, unten um SLANT schmaler, pinke Kante und tuerkise Linie daneben.
+func _draw_backdrop() -> void:
+	var height := _backdrop.size.y
+	var top := Vector2(_width, 0)
+	var bottom := Vector2(_width - SLANT, height)
+	_backdrop.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, top, bottom, Vector2(0, height)]), Color(INK, 0.93))
+	_backdrop.draw_line(top, bottom, PINK, 8.0, true)
+	_backdrop.draw_line(top + Vector2(18, 0), bottom + Vector2(18, 0), CYAN, 2.0, true)
+
+
+func _set_width(width: float) -> void:
+	_width = width
+	_backdrop.queue_redraw()
+
+
+## Balken gleitet auf die neue Breite, die Eintraege kommen nacheinander von links.
+func _animate_in(opening: bool) -> void:
+	var width := maxf(_panel.get_combined_minimum_size().x, _panel.custom_minimum_size.x)
+	if opening:
+		_set_width(width)
+		_holder.position.x = -width
+		create_tween().tween_property(_holder, "position:x", 0.0, 0.35).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	else:
+		create_tween().tween_method(_set_width, _width, width, 0.3).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	var delay := 0.08 if opening else 0.0
+	for child: Control in _box.get_children():
+		var rest := Vector2(14, 0) if child is Button and child.has_focus() else Vector2.ZERO
+		child.offset_transform_enabled = true
+		child.offset_transform_position = Vector2(-60, 0)
+		child.modulate.a = 0.0
+		var tween := child.create_tween().set_parallel()
+		tween.tween_property(child, "offset_transform_position", rest, 0.28) \
+				.set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(child, "modulate:a", 1.0, 0.18).set_delay(delay)
+		delay += 0.035
+
+
+## Der ausgewaehlte Knopf rueckt ein Stueck nach rechts.
+func _nudge(button: Button, x: float) -> void:
+	if button.is_inside_tree():
+		button.offset_transform_enabled = true
+		button.create_tween().tween_property(button, "offset_transform_position", Vector2(x, 0), 0.12) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func start_game() -> void:
@@ -76,7 +210,11 @@ func start_game() -> void:
 
 
 func show_screen(screen: Screen) -> void:
+	# Nur beim Wechsel animieren, nicht wenn z. B. ein Skin angeklickt wird.
+	var previous := _screen if _box else Screen.NONE
 	_screen = screen
+	if screen == Screen.MAIN:
+		practicing = false
 	_waiting_for = ""
 	_bind_buttons.clear()
 	if _box:
@@ -85,9 +223,14 @@ func show_screen(screen: Screen) -> void:
 		_box = null
 	var playing := screen == Screen.NONE
 	_root.visible = not playing
-	get_tree().paused = not playing
+	# Im Mehrspieler laeuft die Welt hinter dem Menue weiter.
+	get_tree().paused = not playing and not _online()
+	_preview = null
+	if player:
+		player.controls = playing
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if playing else Input.MOUSE_MODE_VISIBLE
-	var in_main := screen == Screen.MAIN or (screen == Screen.SETTINGS and _back_to == Screen.MAIN)
+	var in_main := screen in [Screen.MAIN, Screen.ONLINE, Screen.PRACTICE] \
+			or (screen in [Screen.SETTINGS, Screen.SKINS, Screen.CHARACTER] and _back_to == Screen.MAIN)
 	if in_main:
 		_orbit.make_current()
 	elif player:
@@ -97,24 +240,249 @@ func show_screen(screen: Screen) -> void:
 	if playing:
 		return
 	_box = VBoxContainer.new()
-	_box.add_theme_constant_override("separation", 12)
+	_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_box.add_theme_constant_override("separation", 4)
 	_panel.add_child(_box)
 	match screen:
 		Screen.MAIN:
-			_title("DACHKANTE", 68)
-			_title("Parkour über den Dächern", 20)
-			_button("Spielen", func(): restart_requested.emit(); start_game()).grab_focus()
-			_button("Einstellungen", _open_settings)
-			_button("Beenden", func(): get_tree().quit())
+			_title("DACHKANTE", 128, PAPER)
+			if _message:
+				_title(_message, 22, CYAN)
+			_gap(28)
+			_entry("Übungsmodus", func(): show_screen(Screen.PRACTICE)).grab_focus()
+			_entry("Mehrspieler", func(): _message = ""; show_screen(Screen.ONLINE))
+			_entry("Charakter", _open_character)
+			_entry("Waffenskins", _open_skins)
+			_entry("Einstellungen", _open_settings)
+			_gap(28)
+			_entry("Beenden", func(): get_tree().quit())
 		Screen.PAUSE:
-			_title("Pause", 44)
-			_button("Weiter", start_game).grab_focus()
-			_button("Zurück zum Start", func(): restart_requested.emit(); start_game())
-			_button("Einstellungen", _open_settings)
-			_button("Hauptmenü", func(): show_screen(Screen.MAIN))
-			_button("Beenden", func(): get_tree().quit())
+			_title("PAUSE", 84)
+			_gap(20)
+			_entry("Weiter", start_game).grab_focus()
+			if not _online():
+				_entry("Zurück zum Start", func(): restart_requested.emit(); start_game())
+			_entry("Charakter", _open_character)
+			_entry("Waffenskins", _open_skins)
+			_entry("Einstellungen", _open_settings)
+			_gap(28)
+			if _online():
+				_entry("Runde verlassen", func(): game.leave())
+			else:
+				_entry("Hauptmenü", func(): show_screen(Screen.MAIN))
+			_entry("Beenden", func(): get_tree().quit())
 		Screen.SETTINGS:
 			_build_settings()
+		Screen.ONLINE:
+			_build_online()
+		Screen.PRACTICE:
+			_build_practice()
+		Screen.SKINS:
+			_build_skins()
+		Screen.CHARACTER:
+			_build_character()
+	# Breite wieder auf den neuen Inhalt zusammenziehen.
+	_panel.offset_right = 0.0
+	if screen != previous:
+		_animate_in(previous == Screen.NONE)
+	else:
+		_set_width(maxf(_panel.get_combined_minimum_size().x, _panel.custom_minimum_size.x))
+
+
+func show_main(message := "") -> void:
+	_message = message
+	show_screen(Screen.MAIN)
+
+
+func _online() -> bool:
+	return game != null and game.online
+
+
+func _build_online() -> void:
+	_title("Mehrspieler", 56)
+	_gap(12)
+	_title("Deathmatch für bis zu %d Spieler. Kombo aufbauen, Kill machen, %d Punkte gewinnen." % [Match.MAX_PLAYERS, Match.SCORE_LIMIT], 18)
+	var name_edit := _edit("Dein Name", "player_name", 16)
+	_gap(12)
+	_title("Map (gilt, wenn du hostest)", 18, GREY)
+	_map_picker(Screen.ONLINE)
+	_gap(8)
+	var host := _button("Spiel hosten", func():
+		_message = game.host()
+		if _message:
+			show_screen(Screen.ONLINE))
+	var addresses := Array(IP.get_local_addresses()).filter(func(a):
+		return a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and int(a.get_slice(".", 1)) in range(16, 32)))
+	_title("Deine Adresse im Heimnetz: %s" % (", ".join(addresses) if addresses else "unbekannt"), 16)
+	_gap(20)
+	_edit("Adresse des Hosts", "address", 64)
+	_button("Beitreten", func():
+		_message = game.join(Settings.values.address)
+		if not _message:
+			_message = "Verbinde …"
+		show_screen(Screen.ONLINE))
+	if _message:
+		_title(_message, 20, CYAN)
+	_gap(20)
+	_button("Zurück", func(): game.leave(); _message = ""; show_screen(Screen.MAIN))
+	name_edit.grab_focus()
+
+
+func _build_practice() -> void:
+	_title("Übungsmodus", 56)
+	_gap(12)
+	_title("Wähle eine Map.", 18)
+	_map_picker(Screen.PRACTICE)
+	_gap(24)
+	_entry("Start", func():
+		practicing = true
+		restart_requested.emit()
+		start_game()).grab_focus()
+	_button("Zurück", func(): show_screen(Screen.MAIN))
+
+
+## Die Maps nebeneinander; die gewaehlte wird sofort geladen und hinter dem Menue gezeigt.
+func _map_picker(screen: Screen) -> void:
+	var row := HBoxContainer.new()
+	_box.add_child(row)
+	for i in Maps.LIST.size():
+		var button := _button(Maps.LIST[i].name, func():
+			choose_map(i)
+			show_screen(screen), row)
+		button.custom_minimum_size.x = 250
+		if chosen_map == i:
+			_mark(button)
+
+
+func choose_map(index: int) -> void:
+	chosen_map = clampi(index, 0, Maps.LIST.size() - 1)
+	map_chosen.emit(chosen_map)
+
+
+func use_map(index: int) -> void:
+	_map = index
+
+
+func _edit(text: String, key: String, limit: int) -> LineEdit:
+	var edit := LineEdit.new()
+	edit.text = str(Settings.values[key])
+	edit.max_length = limit
+	edit.text_changed.connect(func(value):
+		Settings.values[key] = value
+		Settings.save_settings())
+	_row(_box, text, edit)
+	return edit
+
+
+func _open_skins() -> void:
+	_back_to = _screen
+	show_screen(Screen.SKINS)
+
+
+func _build_skins() -> void:
+	_title("Waffenskins", 56)
+	_gap(12)
+	var weapon_row := HBoxContainer.new()
+	_box.add_child(weapon_row)
+	for i in 3:
+		var button := _button(Weapons.NAMES[i + 1], func(): _skin_weapon = i; show_screen(Screen.SKINS), weapon_row)
+		button.custom_minimum_size.x = 200
+		button.disabled = i == _skin_weapon
+	var row := HBoxContainer.new()
+	_box.add_child(row)
+	var list := GridContainer.new()
+	list.columns = 1
+	row.add_child(list)
+	var key: String = Skins.KEYS[_skin_weapon]
+	for i in Skins.LIST.size():
+		var button := _button(Skins.LIST[i][0], func():
+			Settings.values[key] = i
+			Settings.save_settings()
+			weapons.apply_skins()
+			game.update_look()
+			show_screen(Screen.SKINS), list)
+		button.custom_minimum_size.x = 220
+		if Settings.values[key] == i:
+			_mark(button)
+	row.add_child(_make_preview(_skin_weapon + 1, Settings.values[key]))
+	_button("Zurück", func(): show_screen(_back_to)).grab_focus()
+
+
+func _open_character() -> void:
+	_back_to = _screen
+	show_screen(Screen.CHARACTER)
+
+
+func _build_character() -> void:
+	_title("Charakter", 56)
+	_gap(12)
+	var row := HBoxContainer.new()
+	_box.add_child(row)
+	var list := GridContainer.new()
+	list.columns = 1
+	row.add_child(list)
+	for i in Characters.LIST.size():
+		var button := _button(Characters.LIST[i][0], func():
+			Settings.values.figur = i
+			Settings.save_settings()
+			weapons.apply_skins()
+			game.update_look()
+			show_screen(Screen.CHARACTER), list)
+		button.custom_minimum_size.x = 260
+		if Settings.values.figur == i:
+			_mark(button)
+	var model: Node3D = load(Characters.model_path(Settings.values.figur)).instantiate()
+	model.rotation.y = PI - 0.45          # mit dem Gesicht zur Kamera anfangen
+	row.add_child(_preview_box(model, Vector2i(420, 480), Vector3(0, 0.98, 4.1), 30.0, 0.0))
+	var animation: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
+	animation.play("idle")
+	_button("Zurück", func(): show_screen(_back_to)).grab_focus()
+
+
+## Drehende Vorschau der Waffe mit dem gewaehlten Skin.
+func _make_preview(weapon: int, skin: int) -> Control:
+	var model: Node3D = load("res://models/weapons/%s.glb" % Weapons.DATA[weapon].model).instantiate()
+	Avatar.hide_hands(model)
+	Skins.apply(model, skin)
+	model.position.z = [0.09, 0.27, 0.11][weapon - 1]
+	var distance: float = [0.72, 2.6, 0.78][weapon - 1]
+	var height: float = [0.08, 0.08, 0.08][weapon - 1]
+	return _preview_box(model, Vector2i(520, 420), Vector3(distance, height, 0), 30.0, PI / 2)
+
+
+## Kleine eigene 3D-Welt, in der sich das Modell dreht.
+func _preview_box(model: Node3D, size: Vector2i, eye: Vector3, fov: float, turn: float) -> Control:
+	var container := SubViewportContainer.new()
+	var viewport := SubViewport.new()
+	viewport.size = size
+	viewport.own_world_3d = true
+	viewport.transparent_bg = true
+	viewport.msaa_3d = Viewport.MSAA_4X
+	container.add_child(viewport)
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.24, 0.27, 0.36)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.85, 0.88, 1.0)
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.sky = Sky.new()
+	environment.sky.sky_material = ProceduralSkyMaterial.new()
+	var world := WorldEnvironment.new()
+	world.environment = environment
+	viewport.add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 40, 0)
+	viewport.add_child(sun)
+	_preview = Node3D.new()
+	viewport.add_child(_preview)
+	_preview.add_child(model)
+	var camera := Camera3D.new()
+	camera.fov = fov
+	camera.position = eye
+	camera.rotation = Vector3(-0.08 if turn != 0.0 else 0.0, turn, 0)
+	viewport.add_child(camera)
+	camera.make_current()
+	return container
 
 
 func _open_settings() -> void:
@@ -122,28 +490,64 @@ func _open_settings() -> void:
 	show_screen(Screen.SETTINGS)
 
 
-func _title(text: String, size: int) -> void:
+func _title(text: String, size: int, color := PAPER) -> void:
 	var label := Label.new()
 	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", size)
+	if size >= 40:
+		label.add_theme_font_override("font", _font_bold)
+	else:
+		# Fliesstext umbrechen, statt das Menue in die Breite zu ziehen.
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = 400
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_font_size_override("font_size", PixelFont.size(size))
 	_box.add_child(label)
+
+
+func _gap(height: int) -> void:
+	var space := Control.new()
+	space.custom_minimum_size.y = height
+	_box.add_child(space)
 
 
 func _button(text: String, action: Callable, parent: Control = null) -> Button:
 	var button := Button.new()
 	button.text = text
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.custom_minimum_size = Vector2(340, 0)
 	button.pressed.connect(action)
+	# Maus und Tastatur teilen sich eine Auswahl; beim Tippen bleibt das Textfeld aktiv.
+	button.mouse_entered.connect(func():
+		if not button.disabled and not get_viewport().gui_get_focus_owner() is LineEdit:
+			button.grab_focus())
+	button.focus_entered.connect(_nudge.bind(button, 14.0))
+	button.focus_exited.connect(_nudge.bind(button, 0.0))
 	(parent if parent else _box).add_child(button)
 	return button
+
+
+## Grosser Eintrag in Haupt- und Pausenmenue.
+func _entry(text: String, action: Callable) -> Button:
+	var button := _button(text.to_upper(), action)
+	button.add_theme_font_override("font", _font_bold)
+	button.add_theme_font_size_override("font_size", 40)
+	return button
+
+
+## Die gewaehlte Zeile in einer Liste.
+func _mark(button: Button) -> void:
+	var style := _flat(Color(1, 1, 1, 0.07))
+	style.border_width_left = 6
+	style.border_color = PINK
+	button.add_theme_stylebox_override("normal", style)
+	button.add_theme_color_override("font_color", Color.WHITE)
 
 
 func _row(parent: Control, text: String, control: Control) -> void:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = text
-	label.custom_minimum_size = Vector2(300, 0)
+	label.custom_minimum_size = Vector2(400, 0)
 	row.add_child(label)
 	control.custom_minimum_size = Vector2(300, 0)
 	row.add_child(control)
@@ -151,9 +555,10 @@ func _row(parent: Control, text: String, control: Control) -> void:
 
 
 func _build_settings() -> void:
-	_title("Einstellungen", 40)
+	_title("Einstellungen", 56)
+	_gap(12)
 	var tabs := TabContainer.new()
-	tabs.custom_minimum_size = Vector2(660, 520)
+	tabs.custom_minimum_size = Vector2(740, 520)
 	_box.add_child(tabs)
 
 	var scroll := ScrollContainer.new()
@@ -166,6 +571,7 @@ func _build_settings() -> void:
 	for entry in Settings.ACTIONS:
 		var action: String = entry[0]
 		var button := Button.new()
+		button.theme_type_variation = "KeyButton"
 		button.pressed.connect(_wait_for_key.bind(action))
 		_bind_buttons[action] = button
 		_row(keys, entry[1], button)
@@ -250,8 +656,13 @@ func _input(event: InputEvent) -> void:
 				show_screen(Screen.PAUSE)
 			Screen.PAUSE:
 				start_game()
-			Screen.SETTINGS:
+			Screen.SETTINGS, Screen.SKINS, Screen.CHARACTER:
 				show_screen(_back_to)
+			Screen.ONLINE:
+				game.leave()
+				show_screen(Screen.MAIN)
+			Screen.PRACTICE:
+				show_screen(Screen.MAIN)
 		get_viewport().set_input_as_handled()
 
 
@@ -262,7 +673,10 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_preview):
+		_preview.rotation.y += delta * 0.7
 	if _orbit.current:
 		_angle += delta * 0.05
-		_orbit.position = Vector3(cos(_angle) * 120.0, 72.0, sin(_angle) * 120.0)
-		_orbit.look_at(Vector3(0, 16, 0))
+		var orbit: Dictionary = Maps.LIST[_map].orbit
+		_orbit.position = Vector3(cos(_angle) * orbit.radius, orbit.height, sin(_angle) * orbit.radius)
+		_orbit.look_at(orbit.look)

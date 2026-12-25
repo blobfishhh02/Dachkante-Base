@@ -1,10 +1,15 @@
 """Gemeinsame Bausteine fuer die Stadtmodelle (Blender-Koordinaten: Z zeigt nach oben)."""
 import math
+import os
 import random
+import sys
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fonts"))
+import make_font
 
 _MATS = {}
 
@@ -152,26 +157,25 @@ class Builder:
         self.poly(vs, fs, material)
 
     def text(self, body, center, size, material, facing):
-        """Schriftzug. facing = (x, y) Richtung, in die die Schrift zeigt."""
-        curve = bpy.data.curves.new("t", "FONT")
-        curve.body = body
-        curve.size = size
-        curve.align_x = "CENTER"
-        curve.align_y = "CENTER"
-        curve.extrude = 0.03
-        curve.resolution_u = 2
-        obj = bpy.data.objects.new("t", curve)
-        bpy.context.scene.collection.objects.link(obj)
-        dg = bpy.context.evaluated_depsgraph_get()
-        mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
+        """Schriftzug in der Pixelschrift des Spiels. facing = (x, y) Richtung, in die die Schrift zeigt."""
+        table = make_font.glyphs()
+        chars = [table.get(c, (set(), 2)) for c in body]
+        px = size * 0.62 / 7                                   # Kantenlaenge eines Schriftpixels
+        total = sum(width + 1 for _, width in chars) - 1
         ang = math.atan2(facing[0], -facing[1])
         rot = Matrix.Rotation(ang, 3, "Z") @ Matrix.Rotation(math.pi / 2, 3, "X")
         c = Vector(center)
-        self.poly([rot @ v.co + c for v in mesh.vertices],
-                  [list(p.vertices) for p in mesh.polygons], material)
-        bpy.data.objects.remove(obj, do_unlink=True)
-        bpy.data.meshes.remove(mesh)
-        bpy.data.curves.remove(curve)
+        left = -total / 2
+        for pixels, width in chars:
+            for x, y in sorted(pixels, key=lambda p: (p[1], p[0])):
+                if (x - 1, y) in pixels:
+                    continue
+                run = 1                                        # Nachbarpixel einer Zeile zu einem Quader
+                while (x + run, y) in pixels:
+                    run += 1
+                local = Vector(((left + x + run / 2) * px, (y - 3) * px, 0))
+                self.box(rot @ local + c, (run * px, px, 0.06), material, rot)
+            left += width + 1
 
     def build(self, parent=None, origin=(0, 0, 0), collection=None):
         if not self.verts:

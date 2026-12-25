@@ -14,6 +14,7 @@ const Characters := preload("res://scripts/characters.gd")
 const Avatar := preload("res://scripts/avatar.gd")
 const PixelFont := preload("res://scripts/pixelfont.gd")
 const Maps := preload("res://scripts/maps.gd")
+const RelayPeer := preload("res://scripts/relay_peer.gd")
 
 enum Screen { NONE, MAIN, PAUSE, SETTINGS, ONLINE, SKINS, CHARACTER, PRACTICE }
 
@@ -32,6 +33,7 @@ var game: Match
 
 var practicing := false       # Uebungsmodus gestartet
 var chosen_map := 0            # eigene Wahl fuer Uebung und Hosten
+var _lan := false              # am PC: lokales Netz statt Online-Raum
 var _map := 0                  # gerade geladene Map, fuer die Kamera im Hintergrund
 var _screen := Screen.MAIN
 var _back_to := Screen.MAIN
@@ -255,8 +257,8 @@ func show_screen(screen: Screen) -> void:
 				_title(_message, 22, CYAN)
 			_gap(28)
 			_entry("Practice", func(): show_screen(Screen.PRACTICE)).grab_focus()
-			# Browser koennen die UDP-Verbindung des Mehrspielers nicht, und "Quit" gibt es dort nicht.
-			if not OS.has_feature("web"):
+			# Im Browser geht Mehrspieler nur ueber das Relay, und "Quit" gibt es dort nicht.
+			if not OS.has_feature("web") or RelayPeer.address():
 				_entry("Multiplayer", func(): _message = ""; show_screen(Screen.ONLINE))
 			_entry("Character", _open_character)
 			_entry("Weapon Skins", _open_skins)
@@ -269,6 +271,8 @@ func show_screen(screen: Screen) -> void:
 				_title("Build %d" % updater.build, 14, GREY)
 		Screen.PAUSE:
 			_title("PAUSED", 84)
+			if _online() and game.room_code:
+				_title("Room code: %s" % game.room_code, 26, CYAN)
 			_gap(20)
 			_entry("Resume", start_game).grab_focus()
 			if not _online():
@@ -313,7 +317,23 @@ func _online() -> bool:
 func _build_online() -> void:
 	_title("Multiplayer", 56)
 	_gap(12)
-	_title("Deathmatch for up to %d players. Build a combo, get a kill, most points when time runs out wins." % Match.MAX_PLAYERS, 18)
+	if not Settings.touch:       # am Handy braucht die Meldung darunter den Platz
+		_title("Deathmatch for up to %d players. Build a combo, get a kill, most points when time runs out wins." % Match.MAX_PLAYERS, 18)
+	# Online-Raum (auch Handy und Browser) oder, nur am PC, direkt im lokalen Netz.
+	var relay := RelayPeer.address() != ""
+	var lan := not relay or (_lan and not OS.has_feature("web"))
+	if relay and not OS.has_feature("web"):
+		var row := HBoxContainer.new()
+		_box.add_child(row)
+		for choice in [["Online", false], ["Local network", true]]:
+			var button := _button(choice[0], func():
+				game.leave()
+				_lan = choice[1]
+				_message = ""
+				show_screen(Screen.ONLINE), row)
+			button.custom_minimum_size.x = 250
+			if _lan == choice[1]:
+				_mark(button)
 	var name_edit := _edit("Your name", "player_name", 16)
 	_gap(12)
 	_title("Map (used when you host)", 18, GREY)
@@ -322,25 +342,36 @@ func _build_online() -> void:
 	_title("Round length (used when you host)", 18, GREY)
 	_time_picker()
 	_gap(8)
-	var host := _button("Host Game", func():
-		_message = game.host()
-		if _message:
-			show_screen(Screen.ONLINE))
-	var addresses := Array(IP.get_local_addresses()).filter(func(a):
-		return a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and int(a.get_slice(".", 1)) in range(16, 32)))
-	_title("Your address on the local network: %s" % (", ".join(addresses) if addresses else "unknown"), 16)
-	_gap(20)
-	_edit("Host address", "address", 64)
+	_button("Host Game", func():
+		_connect(game.host() if lan else game.host_online()))
+	if lan:
+		var addresses := Array(IP.get_local_addresses()).filter(func(a):
+			return a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and int(a.get_slice(".", 1)) in range(16, 32)))
+		_title("Your address on the local network: %s" % (", ".join(addresses) if addresses else "unknown"), 16)
+		_gap(20)
+		_edit("Host address", "address", 64)
+	else:
+		_gap(20)
+		_edit("Room code", "room", RelayPeer.CODE_LENGTH)
 	_button("Join", func():
-		_message = game.join(Settings.values.address)
-		if not _message:
-			_message = "Connecting …"
-		show_screen(Screen.ONLINE))
+		_connect(game.join(Settings.values.address) if lan else game.join_online(Settings.values.room)))
 	if _message:
 		_title(_message, 20, CYAN)
 	_gap(20)
 	_button("Back", func(): game.leave(); _message = ""; show_screen(Screen.MAIN))
 	name_edit.grab_focus()
+
+
+## Nach "Host Game" oder "Join": Fehler zeigen, oder warten, bis die Runde beginnt.
+func _connect(error: String) -> void:
+	_message = error
+	if not error:
+		if Settings.touch:       # Vollbild geht nur direkt nach einem Tippen
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		if _screen == Screen.NONE:     # im lokalen Netz laeuft die Runde beim Host sofort
+			return
+		_message = "Connecting …"
+	show_screen(Screen.ONLINE)
 
 
 func _build_practice() -> void:

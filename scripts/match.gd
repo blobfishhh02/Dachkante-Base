@@ -19,6 +19,7 @@ const Skins := preload("res://scripts/skins.gd")
 const Combo := preload("res://scripts/combo.gd")
 const Characters := preload("res://scripts/characters.gd")
 const Shatter := preload("res://scripts/shatter.gd")
+const RelayPeer := preload("res://scripts/relay_peer.gd")
 
 const PORT := 24545
 const MAX_PLAYERS := 4
@@ -35,6 +36,7 @@ var spawns: Array = []
 var weapons: Weapons
 var combo: Combo
 var online := false
+var room_code := ""        # Code des Online-Raums, leer im lokalen Netz
 var roster := {}          # Nummer -> {name, skins, figur, score, kills, deaths, hp, look}
 var avatars := {}         # Nummer -> Avatar (nur die anderen)
 var over := false         # Runde vorbei, die Auswertung wird gezeigt
@@ -56,8 +58,9 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(func(_id): pass)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func(): leave("Connection failed. Is the address right?"))
-	multiplayer.server_disconnected.connect(func(): leave("The host closed the game."))
+	multiplayer.connection_failed.connect(func(): leave(_lost("Connection failed. Is the address right?")))
+	multiplayer.server_disconnected.connect(func(): leave(_lost("The connection to the online server was lost." 
+			if room_code and multiplayer.is_server() else "The host closed the game.")))
 	weapons.hit.connect(claim_hit)
 
 
@@ -77,6 +80,12 @@ func host(port := PORT) -> String:
 		return "Can't host: port %d is already in use." % port
 	multiplayer.multiplayer_peer = peer
 	online = true
+	room_code = ""
+	_start_hosting()
+	return ""
+
+
+func _start_hosting() -> void:
 	roster.clear()
 	_add_to_roster(1, _my_info())
 	var minutes: int = Settings.values.match_minutes
@@ -84,7 +93,40 @@ func host(port := PORT) -> String:
 	time_left = _round
 	_begin()
 	_do_spawn(1, _pick_spawn(1))
+
+
+## Online ueber das Relay. Anders als im lokalen Netz beginnt die Runde erst, wenn der Raum steht.
+func host_online(code := "") -> String:
+	var peer := RelayPeer.new()
+	if peer.open(code if code else RelayPeer.new_code(), true) != OK:
+		return "Can't reach the online server."
+	peer.opened.connect(_start_hosting, CONNECT_ONE_SHOT)
+	_use_relay(peer)
 	return ""
+
+
+func join_online(code: String) -> String:
+	var room := RelayPeer.clean_code(code)
+	if room == "":
+		return "A room code has %d letters and digits." % RelayPeer.CODE_LENGTH
+	var peer := RelayPeer.new()
+	if peer.open(room, false) != OK:
+		return "Can't reach the online server."
+	_use_relay(peer)
+	return ""
+
+
+func _use_relay(peer: RelayPeer) -> void:
+	multiplayer.multiplayer_peer = peer
+	online = true
+	room_code = peer.code
+	roster.clear()
+
+
+## Sagt das Relay, woran es lag, zaehlt das mehr als die allgemeine Meldung.
+func _lost(fallback: String) -> String:
+	var peer := multiplayer.multiplayer_peer
+	return peer.error_text if peer is RelayPeer and peer.error_text else fallback
 
 
 func join(address: String, port := PORT) -> String:
@@ -93,6 +135,7 @@ func join(address: String, port := PORT) -> String:
 		return "That address doesn't work."
 	multiplayer.multiplayer_peer = peer
 	online = true
+	room_code = ""
 	roster.clear()
 	return ""
 

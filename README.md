@@ -9,7 +9,8 @@ deathmatch. Built with Godot 4.8; the models are made with Blender 5.3.
 
 The same build step also exports a browser version to `play/`; the website links to it. On phones and
 tablets it shows touch controls (`scripts/touch.gd`): stick on the left, swipe to look, buttons on the
-right. Practice mode only: browsers can't open the UDP connection the multiplayer uses. If the web
+right. Multiplayer in the browser goes through the relay (see below) and is hidden until its address
+is set. If the web
 export fails, the downloads are still published and the reason is in `web-check.txt`.
 
 ## Download and updates
@@ -54,8 +55,13 @@ used. City: `blender/section_01.py`, Sky Islands: `blender/section_02.py`, setti
 
 ## Multiplayer (deathmatch, up to 4 players)
 
-One player clicks **Host Game**, the others enter the host's address and click **Join**.
+**Online (also phones and browsers):** one player clicks **Host Game** and tells the others the
+five-character room code; they enter it and click **Join**. Browser and desktop players can play
+together. The match runs on the host's device, so it stands still while the host has the game in the
+background.
 
+**Local network (desktop only):** one player clicks **Host Game**, the others enter the host's
+address and click **Join**.
 - Same PC (to try it out): start the game twice, address `127.0.0.1`.
 - Same Wi-Fi: the address shown in the host's menu. Windows may ask for firewall access.
 - Over the internet: the host forwards UDP port 24545, or everyone uses a VPN.
@@ -64,6 +70,17 @@ The host picks the round length (3, 5 or 10 minutes); whoever has the **most poi
 is up wins. A kill gives 100 points plus your current trick combo, with
 bonuses for headshots, quickscopes, 360s and so on. Staying on the ground for 3.5 seconds without a
 kill, or dying, loses the combo. The Desert Eagle needs two hits, the sniper one.
+
+## Online relay
+
+`relay/` is a small Cloudflare Worker that only passes packets between the host and its guests
+(`scripts/relay_peer.gd` is the other end). Setup: in the Cloudflare dashboard create a Worker from
+this GitHub repository with root directory `relay`, then put its address, starting with `wss://`, into
+`URL` in `scripts/relay_peer.gd`. The free plan has a daily limit; once it is used up, online play
+stops until 00:00 UTC.
+
+To run it locally: `npx wrangler dev` in `relay/`, then start the game with
+`-- --relay=ws://127.0.0.1:8787`.
 
 ## Power-ups
 

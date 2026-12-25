@@ -355,6 +355,8 @@ func _draw_match(view: Vector2) -> void:
 		_text(Vector2(middle, view.y * 0.6 + 38), "Respawn in %.1f s" % game.dead_for, 20, DIM, 0.5)
 	elif game.roster.size() < 2:
 		_text(Vector2(middle, view.y * 0.62), "Waiting for players …", 24, DIM, 0.5)
+		if game.room_code:
+			_text(Vector2(middle, view.y * 0.62 + 46), "Room code: %s" % game.room_code, 34, CYAN, 0.5, true)
 
 	if game.over or Input.is_action_pressed("punkte"):
 		var rect := Rect2(middle - 310, view.y * 0.2, 620, 120 + ranking.size() * 44)

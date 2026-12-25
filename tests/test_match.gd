@@ -64,11 +64,18 @@ func _run() -> void:
 	game = main.game
 	var player = main.player
 
+	# Mit "--relay=ws://..." und "--code=XXXXX" laeuft derselbe Test ueber das Relay.
+	var code := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--code="):
+			code = arg.trim_prefix("--code=")
+
 	if role == "host":
-		_check("hostet", game.host(PORT) == "")
+		_check("hostet", (game.host_online(code) if code else game.host(PORT)) == "")
+		_check("Raum steht", await _wait(func(): return game.roster.size() >= 1, 15.0))
 		player.global_position = Vector3(-27, 1.0, 0)
 	else:
-		_check("verbindet", game.join("127.0.0.1", PORT) == "")
+		_check("verbindet", (game.join_online(code) if code else game.join("127.0.0.1", PORT)) == "")
 
 	if role == "zuviel":      # fuenfter Spieler
 		var reasons := []

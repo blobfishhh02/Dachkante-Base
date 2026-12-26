@@ -44,7 +44,7 @@ func _ready() -> void:
 	for index in Weapons.DATA:
 		var weapon: Node3D = load("res://models/weapons/%s.glb" % Weapons.DATA[index].model).instantiate()
 		hide_hands(weapon)
-		Skins.apply(weapon, skins[index - 1])
+		Skins.apply(weapon, skins[index - 1], index)
 		_arms.ForearmR.add_child(weapon)
 		weapon.position = Vector3(0, -0.3, 0)
 		weapon.rotation.x = -PI / 2
@@ -79,6 +79,13 @@ func _ready() -> void:
 	_rope.visible = false
 	add_child(_rope)
 	position = target_position
+
+
+## Effekte des Skins beim Schuss eines Mitspielers.
+func fire(weapon: int) -> void:
+	var fx := Skins.Fx.driver(_weapons[weapon]) if _weapons.has(weapon) else null
+	if fx:
+		fx.fire()
 
 
 ## Die Arme der Ich-Ansicht braucht die Figur nicht, sie hat eigene.

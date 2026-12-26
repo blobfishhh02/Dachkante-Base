@@ -119,7 +119,7 @@ func _ready() -> void:
 
 func apply_skins() -> void:
 	for index in DATA:
-		Skins.apply(_models[index], Settings.values[Skins.KEYS[index - 1]])
+		Skins.apply(_models[index], Settings.values[Skins.KEYS[index - 1]], index)
 		Characters.apply_arm(_models[index], Settings.values.figur)
 	Characters.apply_arm(_knife_left, Settings.values.figur)
 	player.apply_character()
@@ -217,6 +217,9 @@ func fire() -> bool:
 	_cooldown = DATA[slot].interval
 	_inspect = -1.0
 	_kick = DATA[slot].kick
+	var fx := Skins.Fx.driver(_models[slot])
+	if fx:
+		fx.fire()
 
 	var camera := player.camera
 	var from := camera.global_position
@@ -271,6 +274,9 @@ func _stab(heavy: bool) -> void:
 	_heavy = heavy
 	_slash = 0.0
 	_inspect = -1.0
+	var fx := Skins.Fx.driver(_models[KNIFE])
+	if fx:
+		fx.fire()
 	Sounds.play(self, "messer")
 	var camera := player.camera
 	var from := camera.global_position
@@ -323,12 +329,36 @@ func _process(delta: float) -> void:
 		player.camera.fov = SCOPE_FOV
 	for index in _models:
 		_models[index].visible = index == slot and player.controls and not scoped
-	_flash.visible = DATA.has(slot) and slot != KNIFE and _kick > DATA[slot].kick * 0.75 and not scoped
+	var fx: Skins.Fx.Driver = Skins.Fx.driver(_models[slot]) if DATA.has(slot) else null
+	if fx and ammo.has(slot):
+		fx.ammo = float(ammo[slot]) / DATA[slot].ammo
+	# Manche Skins bringen ihr eigenes Muendungsfeuer mit.
+	_flash.visible = DATA.has(slot) and slot != KNIFE and _kick > DATA[slot].kick * 0.75 and not scoped \
+			and not (fx and fx.flash)
 	_knife_left.visible = slot == KNIFE and player.controls
 	if slot == KNIFE:
 		_animate_knife(_models[slot], delta)
 	elif DATA.has(slot):
 		_animate(_models[slot], delta)
+	if fx and slot == KNIFE:
+		_swing_fx(fx, delta)
+
+
+## Eigene Schlagspur des Messer-Skins, solange die Klinge durchs Bild zieht.
+func _swing_fx(fx: Skins.Fx.Driver, delta: float) -> void:
+	var from := 0.24 if _heavy else 0.14
+	var until := 0.5 if _heavy else 0.46
+	if _slash < from or _slash > until or not player.controls:
+		return
+	var model: Node3D = _models[KNIFE]
+	var blade: Transform3D = model.transform * (model.find_child("Waffe", true, false) as Node3D).transform
+	fx.set_script_ref.swing(fx, fx.number, self, _beside_center(blade * fx.tip), _beside_center(blade * fx.hilt), delta)
+
+
+## Die Spur bleibt rechts neben dem Fadenkreuz, auch wenn die Klinge selbst durch die Mitte zieht.
+static func _beside_center(point: Vector3) -> Vector3:
+	point.x = maxf(point.x, -point.z * 0.14)
+	return point
 
 
 func _animate(model: Node3D, delta: float) -> void:

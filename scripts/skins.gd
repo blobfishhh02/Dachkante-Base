@@ -1,5 +1,8 @@
 extends RefCounted
-## Waffen-Skins: ein Shader mit Mustern ersetzt die Materialien "w_main" und "w_accent".
+## Waffen-Skins. Nummern 0 bis 8: ein Shader mit Mustern ersetzt die Materialien "w_main" und
+## "w_accent" (fuer alle Waffen gleich). Ab Nummer 9: je Waffe 25 eigene Modelle mit Effekten (skin_fx.gd).
+
+const Fx := preload("res://scripts/skin_fx.gd")
 
 enum Pattern { PLAIN, STRIPES, CAMO, FADE, GRID, SPLATTER }
 
@@ -84,9 +87,38 @@ static func _material(color_a: String, color_b: String, color_c: String, pattern
 	return m
 
 
-## Faerbt alle Waffenteile unterhalb von node mit dem Skin ein.
-static func apply(node: Node, index: int) -> void:
-	index = clampi(index, 0, LIST.size() - 1)
+## Anzahl der Skins einer Waffe (weapon: 1 Pistole, 2 Sniper, 3 Messer).
+static func count(weapon: int) -> int:
+	return LIST.size() + Fx.of(weapon).LIST.size()
+
+
+static func skin_name(weapon: int, index: int) -> String:
+	index = clampi(index, 0, count(weapon) - 1)
+	return LIST[index][0] if index < LIST.size() else Fx.of(weapon).LIST[index - LIST.size()][0]
+
+
+## Kurze Beschreibung fuer das Menue; die Farbmuster haben keine.
+static func description(weapon: int, index: int) -> String:
+	index = clampi(index, 0, count(weapon) - 1)
+	return "" if index < LIST.size() else Fx.of(weapon).LIST[index - LIST.size()][1]
+
+
+## Eigene Schussspur des Skins. false = keine, dann nimmt das Spiel die normale.
+static func shot(parent: Node3D, weapon: int, index: int, from: Vector3, to: Vector3) -> bool:
+	index = clampi(index, 0, count(weapon) - 1)
+	if index < LIST.size():
+		return false
+	Fx.of(weapon).shot(parent, index - LIST.size(), from, to)
+	return true
+
+
+## Gibt dem Waffenmodell den Skin.
+static func apply(node: Node3D, index: int, weapon: int) -> void:
+	index = clampi(index, 0, count(weapon) - 1)
+	Fx.remove(node)
+	if index >= LIST.size():
+		Fx.install(node, weapon, index - LIST.size())
+		return
 	var s: Array = LIST[index]
 	if not _materials.has(index):
 		_materials[index] = [_material(s[2], s[3], s[4], s[1], s[6], s[7], s[8]),

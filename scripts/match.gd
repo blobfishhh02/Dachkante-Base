@@ -23,7 +23,7 @@ const RelayPeer := preload("res://scripts/relay_peer.gd")
 
 const PORT := 24545
 const MAX_PLAYERS := 4
-const VERSION := 7
+const VERSION := 8
 const HEALTH := 100
 const RESPAWN_TIME := 2.5
 const ROUND_MINUTES := [3, 5, 10]   # zur Wahl beim Hosten; wer dann die meisten Punkte hat, gewinnt
@@ -223,7 +223,7 @@ func _clean_look(info: Dictionary) -> Dictionary:
 	var skins: Variant = info.get("skins")
 	if not skins is Array or skins.size() != 3:
 		skins = [0, 0, 0]
-	return {"skins": skins.map(func(s): return clampi(int(s), 0, Skins.LIST.size() - 1)),
+	return {"skins": range(3).map(func(i): return clampi(int(skins[i]), 0, Skins.count(i + 1) - 1)),
 		"figur": clampi(int(info.get("figur", 0)), 0, Characters.LIST.size() - 1)}
 
 
@@ -362,20 +362,30 @@ func _state(pos: Vector3, vel: Vector3, yaw: float, pitch: float, slot: int, air
 
 ## Eigener Schuss: Leuchtspur und Knall, auch bei den anderen.
 func shot_fired(slot: int, from: Vector3, to: Vector3) -> void:
-	_show_shot(slot, from, to, true)
+	_show_shot(slot, from, to, my_id())
 	if online and roster.size() > 1:
 		_remote_shot.rpc(slot, from, to)
 
 
 @rpc("any_peer", "unreliable")
 func _remote_shot(slot: int, from: Vector3, to: Vector3) -> void:
-	_show_shot(slot, from, to, false)
+	_show_shot(slot, from, to, multiplayer.get_remote_sender_id())
 
 
-func _show_shot(slot: int, from: Vector3, to: Vector3, own: bool) -> void:
+func _show_shot(slot: int, from: Vector3, to: Vector3, shooter: int) -> void:
+	var own := shooter == my_id()
 	Sounds.play(self, Weapons.DATA[slot].model, null if own else from)
 	var span := to - from
 	if span.length() < 1.0:
+		return
+	var skin := 0
+	if own:
+		skin = Settings.values[Skins.KEYS[slot - 1]]
+	elif roster.has(shooter):
+		skin = roster[shooter].skins[slot - 1]
+		if avatars.has(shooter):
+			avatars[shooter].fire(slot)
+	if Skins.shot(self, slot, skin, from, to):
 		return
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = 0.008 if slot == Weapons.PISTOL else 0.014

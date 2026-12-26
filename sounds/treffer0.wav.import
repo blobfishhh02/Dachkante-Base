@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://puuc1ayaqa6d"
-path="res://.godot/imported/treffer.wav-bbad6925ab5de2632e0b85fae52ec94e.sample"
+uid="uid://b2vpshmagg63t"
+path="res://.godot/imported/treffer0.wav-44d27dfdc5512791aa26bbcfe93329df.sample"
 
 [deps]
 
-source_file="res://sounds/treffer.wav"
-dest_files=["res://.godot/imported/treffer.wav-bbad6925ab5de2632e0b85fae52ec94e.sample"]
+source_file="res://sounds/treffer0.wav"
+dest_files=["res://.godot/imported/treffer0.wav-44d27dfdc5512791aa26bbcfe93329df.sample"]
 
 [params]
 

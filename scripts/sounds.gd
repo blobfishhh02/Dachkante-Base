@@ -6,7 +6,7 @@ extends RefCounted
 const KINDS := {
 	"pistole": 1, "sniper": 1, "messer": 1, "leer": 1, "mag_raus": 1, "mag_rein": 1, "schlitten": 1,
 	"sniper_mag_raus": 1, "sniper_mag_rein": 1, "kammer": 1,
-	"treffer": 1, "kill": 1, "combo": 1, "zerplatzen": 1, "powerup": 1,
+	"treffer": 2, "kill": 1, "combo": 1, "zerplatzen": 1, "powerup": 1,
 	"schritt": 3, "sprung": 1, "doppelsprung": 1, "landen": 1, "dash": 1, "wandsprung": 1, "stampfer": 1,
 }
 

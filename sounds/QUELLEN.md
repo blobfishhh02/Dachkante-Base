@@ -16,8 +16,6 @@ Die Zahl ist die Pixabay-Nummer: https://pixabay.com/sound-effects/id-NUMMER/
 | sniper_mag_raus | 6248 |
 | sniper_mag_rein | 395172 |
 | kammer | 87481 |
-| treffer | 467466 |
-| kill | 567486 |
 | combo | 144757 |
 | powerup | 230548 |
 | zerplatzen | 352744 |
@@ -29,3 +27,5 @@ Die Zahl ist die Pixabay-Nummer: https://pixabay.com/sound-effects/id-NUMMER/
 | wandsprung | 561929 |
 | stampfer | 352053 |
 | rutschen | 83483 |
+
+treffer0/1 und kill sind selbst erzeugt, nicht von Pixabay.

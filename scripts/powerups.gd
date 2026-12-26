@@ -244,7 +244,7 @@ func _state(values: Array) -> void:
 ## Durchblick: alle Mitspieler rot, auch durch Waende. null nimmt die Farbe wieder weg.
 func _paint_enemies(material: Material) -> void:
 	for avatar: Avatar in game.avatars.values():
-		for mesh: MeshInstance3D in avatar.find_children("*", "MeshInstance3D", true, false):
+		for mesh: MeshInstance3D in avatar.body_meshes():
 			mesh.material_overlay = material
 
 

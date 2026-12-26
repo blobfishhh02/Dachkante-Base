@@ -61,7 +61,7 @@ func _physics_process(delta: float) -> void:
 	_grounded = floored
 	_fall = maxf(0.0, -player.velocity.y)
 
-	_fade(_slide, clampf(speed / 14.0, 0.0, 1.0) if active and state == Player.State.SLIDE else 0.0,
+	_fade(_slide, clampf(speed / 14.0, 0.0, 1.0) * Sounds.volume("rutschen") if active and state == Player.State.SLIDE else 0.0,
 			delta)
 
 

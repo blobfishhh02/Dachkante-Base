@@ -237,9 +237,10 @@ def build(v):
         if top in ("shirt", "vest"):
             loft(fore, [(1.10, x(0.004), 0, 0.098, 0.108), (1.16, x(-0.001), 0, 0.10, 0.11)],
                  trim if top == "shirt" else shirt)
-        loft(fore, [(0.815, x(0.023), 0.01, 0.042 * thin, 0.072 * thin), (0.87, x(0.023), 0.008, 0.058 * thin, 0.086 * thin),
-                    (0.915, x(0.02), 0.005, 0.055 * thin, 0.072 * thin)], skin)
-        fore.beam((x(0.01), 0.038, 0.895), (x(-0.015), 0.066, 0.848), 0.025 * thin, skin)
+        if not v.get("rigged"):      # die Spielerfiguren bekommen Haende mit Fingern (characters.py)
+            loft(fore, [(0.815, x(0.023), 0.01, 0.042 * thin, 0.072 * thin), (0.87, x(0.023), 0.008, 0.058 * thin, 0.086 * thin),
+                        (0.915, x(0.02), 0.005, 0.055 * thin, 0.072 * thin)], skin)
+            fore.beam((x(0.01), 0.038, 0.895), (x(-0.015), 0.066, 0.848), 0.025 * thin, skin)
         if v["extra"] == "bag" and tag == "L":
             fore.box((x(0.03), 0.01, 0.74), (0.09, 0.22, 0.17), "rust")
             fore.beam((x(0.03), -0.07, 0.82), (x(0.025), 0.005, 0.87), 0.014, "trim_dark")

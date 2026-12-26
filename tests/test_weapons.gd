@@ -2,6 +2,7 @@ extends SceneTree
 ## Inventar, Schiessen ohne Streuung, Trefferzonen, Zoom, Messer, kein Haken mit Waffe und Skins.
 
 const Avatar := preload("res://scripts/avatar.gd")
+const Outline := preload("res://scripts/outline.gd")
 
 var main
 var player
@@ -79,6 +80,50 @@ func _run() -> void:
 	await _tap("feuer")
 	_check("Koerpertreffer", hits.size() == 1 and not hits[0][1], str(hits))
 	hits.clear()
+
+	# Trefferzonen: auch Arme, Beine und der Rand der Schultern zaehlen.
+	for spot: Array in [["Arm", Vector3(0.3, 0.35, 0)], ["Unterarm", Vector3(-0.3, 0.1, 0)], ["Fuss", Vector3(0.1, -0.78, 0)]]:
+		weapons.refill()
+		await _frames(30)
+		await _aim(enemy.global_position + spot[1])
+		await _tap("feuer")
+		_check("Treffer: " + spot[0], hits.size() == 1 and not hits[0][1], str(hits))
+		hits.clear()
+	weapons.refill()
+	weapons.ammo[1] = 5
+
+	# Umriss, Namensschild und Haende an der Waffe.
+	await _aim(enemy.global_position)
+	await _frames(20)
+	_check("Umriss an Figur und Waffen", enemy._outlines.size() >= 4 and enemy._outlines.all(func(m): return m.visible))
+	settings.values.outline = 0
+	await _frames(3)
+	_check("Umriss abschaltbar", enemy._outlines.all(func(m): return not m.visible))
+	settings.values.outline = 4
+	Outline.refresh()
+	_check("Umrissfarbe einstellbar", Outline._line.get_shader_parameter("color") == Outline.COLORS[4][1])
+	_check("Name bei freier Sicht", enemy._label.visible)
+	var street := enemy.global_position
+	enemy.teleport(Vector3(-54, 0.9, 12))
+	await _aim(enemy.global_position)
+	await _frames(20)
+	_check("kein Name hinter der Wand", not enemy._label.visible)
+	enemy.teleport(street)
+	for slot in [1, 2, 3]:
+		for pitch in [-0.9, 0.0, 0.9]:
+			enemy.slot = slot
+			enemy.pitch = pitch
+			await _frames(4)
+			var pose = enemy._pose
+			var worst := 0.0
+			for side in (["R"] if slot == 3 else ["R", "L"]):
+				var hold: Dictionary = pose.HOLDS[slot]
+				var grip: Vector3 = pose.weapon_place * (hold["right" if side == "R" else "left"][0] * hold.scale)
+				worst = maxf(worst, pose.bone("Middle1" + side).origin.distance_to(grip))
+			_check("Haende am Griff, Slot %d, Neigung %.1f" % [slot + 1, pitch], worst < 0.09, "%.3f m" % worst)
+	enemy.slot = 0
+	enemy.pitch = 0.0
+	await _aim(enemy.global_position + Vector3(0, -0.2, 0))
 
 	# Ohne Streuung: knapp daneben ist immer daneben, die Mitte trifft immer.
 	for i in 5:

@@ -12,8 +12,10 @@ from mathutils import Matrix, Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(sys._getframe().f_code.co_filename)))
 sys.path.insert(0, os.path.join(ROOT, "blender"))
+import hands
 import lib
 importlib.reload(lib)
+importlib.reload(hands)
 from lib import Builder
 
 lib.PALETTE.update({
@@ -40,21 +42,29 @@ def prism(b, profile, width, material):
     b.poly(verts, faces, material)
 
 
-def hand(b, grip, elbow):
-    """Handschuh um den Griff, Unterarm mit Aermel bis zum Ellbogen."""
-    grip, elbow = Vector(grip), Vector(elbow)
-    elbow = grip + (elbow - grip) * 1.7          # lang genug, damit man beim Ansehen kein Ende sieht
-    d = (grip - elbow).normalized()
-    rot = d.to_track_quat("Y", "Z").to_matrix()
-    wrist = grip - d * 0.075
-    b.box(grip - d * 0.015, (0.07, 0.1, 0.075), "arm_glove", rot)
-    # Breiter als der Aermel (0.082): deckungsgleiche Flaechen flimmern im Spiel.
-    b.box(wrist - d * 0.02, (0.088, 0.05, 0.088), "arm_cuff", rot)
-    b.beam(elbow, wrist - d * 0.03, 0.082, "arm_sleeve")
+def draw_hand(b, frame, wrist, side="R", fingers=hands.GRIP, thumb=hands.THUMB_GRIP):
+    """Handschuh mit einzelnen Fingern (siehe hands.py)."""
+    for piece in hands.pieces(frame, wrist, side, fingers, thumb):
+        b.box(piece.center, piece.size, "arm_glove", piece.rot)
+    for i in range(4):                                                     # Naehte auf dem Handruecken
+        b.box(wrist + frame @ Vector((-0.0315 + i * 0.021, 0.066, 0.016)), (0.008, 0.03, 0.004), "arm_cuff", frame)
+
+
+def forearm(b, frame, wrist, elbow):
+    """Buendchen und Aermel vom Handgelenk bis zum Ellbogen."""
+    elbow = Vector(elbow)
+    d = (elbow - wrist).normalized()
+    b.beam(wrist + frame @ Vector((0, 0.03, 0)), wrist + d * 0.02, 0.05, "arm_glove")
+    b.beam(wrist + d * 0.005, wrist + d * 0.055, 0.088, "arm_cuff")
+    b.beam(wrist + d * 0.045, elbow, 0.082, "arm_sleeve")
     bands(b, elbow, wrist)
-    for i in range(3):                                                     # Finger vorne um den Griff
-        b.box(grip + Vector((0, 0.035, 0.022 - i * 0.026)), (0.085, 0.03, 0.022), "arm_glove")
-    b.box(grip + Vector((-0.045, 0.005, 0.03)), (0.025, 0.075, 0.028), "arm_glove")
+
+
+def hand(b, center, up, ahead, half_width, half_depth, elbow, **pose):
+    """Hand um einen Griff samt Arm. Der Ellbogen liegt weit genug weg, dass man kein Ende sieht."""
+    frame, wrist = hands.grip(center, up, ahead, half_width, half_depth, pose.get("side", "R"))
+    draw_hand(b, frame, wrist, **pose)
+    forearm(b, frame, wrist, wrist + (Vector(elbow) - wrist) * 1.7)
 
 
 def bands(b, elbow, wrist):
@@ -90,10 +100,14 @@ def deagle():
     m.box((0, -0.043, -0.1), (0.04, 0.066, 0.012), "trim_dark")            # Magazinboden
     m.build()
     a = Builder("Arm")
-    hand(a, (0, -0.035, -0.045), (0.16, -0.42, -0.26))
+    # Zeigefinger am Abzug, die anderen drei um den schraegen Griff, Daumen auf der linken Seite.
+    hand(a, (0, -0.026, -0.043), (0, 0.32, 0.95), (0, 1, 0), 0.021, 0.031, (0.16, -0.42, -0.26),
+         fingers=hands.TRIGGER)
     a.build()
     left = Builder("Linke")
-    hand(left, (0, -0.05, -0.135), (-0.3, -0.3, -0.4))
+    # Von unten an den Magazinboden.
+    hand(left, (0, -0.043, -0.098), (0, 1, 0), (1, 0, 0), 0.01, 0.022, (-0.3, -0.3, -0.4),
+         side="L", fingers=((70, 25),) * 4, thumb=((0.25, 0.3, -0.9), (0.1, 0.35, -0.9)))
     left.build()
 
 
@@ -135,10 +149,13 @@ def sniper():
     m.box((0, 0.12, -0.096), (0.044, 0.098, 0.012), "trim_dark")
     m.build()
     a = Builder("Arm")
-    hand(a, (0, -0.03, -0.05), (0.17, -0.4, -0.28))
+    hand(a, (0, -0.022, -0.046), (0, 0.28, 0.96), (0, 1, 0), 0.018, 0.027, (0.17, -0.4, -0.28),
+         fingers=hands.TRIGGER)
     a.build()
     left = Builder("Linke")
-    hand(left, (0, 0.37, -0.005), (-0.3, 0.02, -0.33))
+    # Der Vorderschaft liegt in der offenen Hand, die Finger greifen rechts hoch.
+    hand(left, (0, 0.37, 0.04), (0, 1, 0), (1, 0, 0), 0.031, 0.03, (-0.3, 0.02, -0.33),
+         side="L", fingers=((88, 12),) * 4, thumb=((0.1, -0.25, -0.95), (0.05, 0.2, -0.95)))
     left.build()
 
 
@@ -175,46 +192,23 @@ def knife():
 def open_hand(b):
     """Lockere linke Hand (Ursprung in der Handflaeche), Finger nach vorne rechts."""
     ahead = Vector((0.72, 0.68, 0.12)).normalized()
-    rot = ahead.to_track_quat("Y", "Z").to_matrix()
-
-    def box(center, size, material, bend=0.0):
-        b.box(rot @ Vector(center), size, material, rot @ Matrix.Rotation(bend, 3, "X"))
-
-    box((0, 0, 0), (0.082, 0.08, 0.032), "arm_glove")                      # Handflaeche
-    for i in range(4):
-        x = -0.03 + i * 0.021
-        box((x, 0.055, -0.004), (0.018, 0.042, 0.024), "arm_glove", -0.25)
-        box((x, 0.086, -0.022), (0.017, 0.034, 0.021), "arm_glove", -0.75)
-        box((x, 0.036, 0.017), (0.012, 0.016, 0.008), "arm_cuff")          # Knoechel
-    b.beam(rot @ Vector((0.035, -0.015, -0.004)), rot @ Vector((0.07, 0.04, -0.022)), 0.022, "arm_glove")   # Daumen
-    wrist = rot @ Vector((0, -0.055, 0))
-    elbow = wrist + Vector((-0.55, -0.6, -0.42)).normalized() * 0.6
-    d = (elbow - wrist).normalized()
-    b.beam(rot @ Vector((0, -0.03, 0)), wrist, 0.058, "arm_glove")
-    b.beam(wrist, wrist + d * 0.05, 0.078, "arm_cuff")
-    b.beam(wrist + d * 0.04, elbow, 0.082, "arm_sleeve")
-    bands(b, elbow, wrist)
+    frame = ahead.to_track_quat("Y", "Z").to_matrix()
+    wrist = frame @ Vector((0, -0.045, 0))
+    draw_hand(b, frame, wrist, "L", ((14, 26), (18, 32), (24, 38), (30, 42)), ((-0.75, 0.6, -0.25), (-0.4, 0.85, -0.3)))
+    forearm(b, frame, wrist, wrist + Vector((-0.55, -0.6, -0.42)).normalized() * 0.6)
 
 
 def fist(f, a, elbow):
-    """Geschlossene Faust um den Messergriff, der Handruecken (+X) zeigt zur Kamera."""
-    f.box((0, -0.018, 0.0), (0.054, 0.084, 0.064), "arm_glove")            # Handflaeche um den Griff
-    for i in range(4):
-        y = 0.014 - i * 0.022
-        f.box((0, y, -0.037), (0.062, 0.019, 0.02), "arm_glove")           # Finger um die Schneide
-        f.box((0.033, y, -0.022), (0.014, 0.019, 0.034), "arm_glove")      # Knoechel
-        f.box((0.041, y, 0.004), (0.005, 0.007, 0.038), "arm_cuff")        # Naehte auf dem Handruecken
-    f.box((0.031, -0.018, 0.004), (0.01, 0.086, 0.05), "arm_glove")
-    f.box((0.036, -0.02, 0.029), (0.008, 0.07, 0.007), "arm_trim")
-    f.box((-0.012, 0.012, 0.038), (0.028, 0.054, 0.02), "arm_glove")       # Daumen
-    d = elbow.normalized()
-    # Der Aermel faengt erst hinter der ganzen Faust an, auch wenn sie im Spiel gekippt ist
-    # (KNIFE_TILT in weapons.gd), sonst stecken Hand und Buendchen ineinander.
-    reach = max((Matrix.Rotation(roll, 3, "Y") @ v).dot(d) for v in f.verts for roll in (0.0, 0.325, 0.65))
-    wrist = d * (reach + 0.008)
-    a.beam((0.004, -0.022, 0), wrist, 0.05, "arm_glove")
-    a.beam(wrist, wrist + d * 0.05, 0.078, "arm_cuff")
-    a.beam(wrist + d * 0.04, elbow, 0.082, "arm_sleeve")
+    """Faust um den Messergriff, Daumenseite zur Klinge; der Handruecken (+X) zeigt zur Kamera."""
+    frame, wrist = hands.grip((0, -0.014, 0), (0, 1, 0), (0, 0, -1), 0.016, 0.026)
+    draw_hand(f, frame, wrist)
+    # Die Faust kippt im Spiel um die Griffachse (KNIFE_TILT in weapons.gd), der Arm nicht. Er setzt
+    # deshalb am Handgelenk der gekippten Ruhehaltung an.
+    wrist = Matrix.Rotation(0.65, 3, "Y") @ wrist
+    d = (elbow - wrist).normalized()
+    a.beam(wrist - d * 0.012, wrist + d * 0.03, 0.056, "arm_glove")
+    a.beam(wrist + d * 0.012, wrist + d * 0.062, 0.084, "arm_cuff")
+    a.beam(wrist + d * 0.05, elbow, 0.078, "arm_sleeve")
     bands(a, elbow, wrist)
 
 

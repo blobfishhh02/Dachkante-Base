@@ -26,6 +26,10 @@ const DEFAULTS := {
 	"sensitivity": 1.0, "fov": 78.0, "always_sprint": true, "camera_effects": true,
 	"invert_y": false, "fullscreen": false, "player_name": "Player", "address": "127.0.0.1", "room": "",
 	"skin_pistole": 0, "skin_sniper": 0, "skin_messer": 0, "figur": 0, "match_minutes": 5,
+	"outline": 1,             # Farbe der Gegner-Umrisse, siehe outline.gd
+	# Lautstaerken in Prozent
+	"volume": 100.0, "volume_weapons": 100.0, "volume_hits": 100.0, "volume_rewards": 100.0,
+	"volume_movement": 100.0,
 }
 
 static var values: Dictionary = DEFAULTS.duplicate()

@@ -230,7 +230,7 @@ func fire() -> bool:
 	var muzzle := from + camera.global_basis * Vector3(0.0 if scoped else 0.09, -0.07, -0.45)
 	_match_call("shot_fired", [slot, muzzle, end])
 	if result and result.collider.has_meta("peer"):
-		var head: bool = result.collider.get_meta("head")
+		var head: bool = result.collider.get_meta("head") or _head_behind(result, from, dir)
 		hit.emit(result.collider.get_meta("peer"), head, tags(head))
 	elif result and result.collider.has_meta("ziel"):
 		result.collider.get_meta("ziel").call()
@@ -245,6 +245,23 @@ func trace(from: Vector3, dir: Vector3, length: float) -> Dictionary:
 		[player.get_rid()])
 	query.collide_with_areas = true
 	return get_world_3d().direct_space_state.intersect_ray(query)
+
+
+## Haelt der Gegner Arm oder Waffe vors Gesicht, zaehlt ein Schuss auf den Kopf trotzdem als Kopftreffer.
+func _head_behind(hit_result: Dictionary, from: Vector3, dir: Vector3) -> bool:
+	if not hit_result.collider.get_meta("limb", false):
+		return false
+	var query := PhysicsRayQueryParameters3D.create(from, hit_result.position + dir * 0.7, WORLD_MASK | HITBOX_MASK,
+		[player.get_rid()])
+	query.collide_with_areas = true
+	for i in 4:
+		var next := get_world_3d().direct_space_state.intersect_ray(query)
+		if not next or next.collider.get_meta("peer", 0) != hit_result.collider.get_meta("peer"):
+			return false
+		if not next.collider.get_meta("limb"):
+			return next.collider.get_meta("head")
+		query.exclude = query.exclude + [next.rid]
+	return false
 
 
 ## Besondere Umstaende eines Treffers, fuer die Kill-Anzeige.
@@ -460,7 +477,7 @@ func _move_parts(bolt: float) -> void:
 		parts.Schlitten.position.z = bolt * 0.055
 	else:
 		# Die linke Hand holt das Magazin, taucht ab und setzt ein neues ein.
-		var at_magazine := Vector3(0, -0.075, 0.25)
+		var at_magazine := Vector3(0, -0.112, 0.25)
 		var out := smoothstep(0.14, 0.3, t) * (1.0 - smoothstep(0.42, 0.6, t))
 		magazine = down * out * 0.45
 		hand = at_magazine * (smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.64, 0.8, t))) + magazine

@@ -12,8 +12,10 @@ const Match := preload("res://scripts/match.gd")
 const Skins := preload("res://scripts/skins.gd")
 const Characters := preload("res://scripts/characters.gd")
 const Avatar := preload("res://scripts/avatar.gd")
+const Outline := preload("res://scripts/outline.gd")
 const PixelFont := preload("res://scripts/pixelfont.gd")
 const Maps := preload("res://scripts/maps.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const RelayPeer := preload("res://scripts/relay_peer.gd")
 
 enum Screen { NONE, MAIN, PAUSE, SETTINGS, ONLINE, SKINS, CHARACTER, PRACTICE }
@@ -37,6 +39,7 @@ var _lan := false              # am PC: lokales Netz statt Online-Raum
 var _map := 0                  # gerade geladene Map, fuer die Kamera im Hintergrund
 var _screen := Screen.MAIN
 var _back_to := Screen.MAIN
+var _sample: Node            # Hoerprobe der Lautstaerkeregler
 var _root: Control
 var _shade: ColorRect
 var _panel: PanelContainer
@@ -658,16 +661,35 @@ func _build_settings() -> void:
 	_check(general, "Always sprint", "always_sprint")
 	_check(general, "Camera effects (tilt, bob)", "camera_effects")
 	_check(general, "Invert look Y" if Settings.touch else "Invert mouse Y", "invert_y")
+	_outline_colors(general)
 	if not Settings.touch:
 		_check(general, "Fullscreen", "fullscreen")
 
+	var sound := VBoxContainer.new()
+	sound.name = "Sound"
+	sound.add_theme_constant_override("separation", 14)
+	tabs.add_child(sound)
+	_volume(sound, "Master volume (%)", "volume", "combo")
+	_volume(sound, "Weapons (%)", "volume_weapons", "pistole")
+	_volume(sound, "Movement (%)", "volume_movement", "doppelsprung")
+	_volume(sound, "Hits and kills (%)", "volume_hits", "kill")
+	_volume(sound, "Combo and power-ups (%)", "volume_rewards", "powerup")
+
 	tabs.current_tab = _tab
 	tabs.tab_changed.connect(func(i): _tab = i)
-	_button("Restore Defaults", func(): Settings.reset(); show_screen(Screen.SETTINGS))
+	_button("Restore Defaults", func(): Settings.reset(); Outline.refresh(); show_screen(Screen.SETTINGS))
 	_button("Back", func(): show_screen(_back_to)).grab_focus()
 
 
-func _slider(parent: Control, text: String, key: String, low: float, high: float, step: float) -> void:
+## Lautstaerkeregler, der beim Verstellen eine Hoerprobe spielt.
+func _volume(parent: Control, text: String, key: String, sample: String) -> void:
+	_slider(parent, text, key, 0.0, 100.0, 5.0).value_changed.connect(func(_value):
+		if is_instance_valid(_sample):
+			_sample.queue_free()
+		_sample = Sounds.play(self, sample))
+
+
+func _slider(parent: Control, text: String, key: String, low: float, high: float, step: float) -> HSlider:
 	var box := HBoxContainer.new()
 	var slider := HSlider.new()
 	slider.min_value = low
@@ -678,14 +700,45 @@ func _slider(parent: Control, text: String, key: String, low: float, high: float
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var number := Label.new()
 	number.custom_minimum_size = Vector2(60, 0)
-	number.text = str(slider.value)
+	number.text = str(int(slider.value)) if step >= 1.0 else str(slider.value)
 	slider.value_changed.connect(func(v):
 		Settings.values[key] = v
-		number.text = str(v)
+		number.text = str(int(v)) if step >= 1.0 else str(v)
 		Settings.save_settings())
 	box.add_child(slider)
 	box.add_child(number)
 	_row(parent, text, box)
+	return slider
+
+
+## Farbfelder fuer den Umriss der Gegner, das erste schaltet ihn aus.
+func _outline_colors(parent: Control) -> void:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	var fields: Array[Button] = []
+	var mark := func():
+		for i in fields.size():
+			var chosen: bool = i == int(Settings.values.outline)
+			var style := StyleBoxFlat.new()
+			style.bg_color = Outline.COLORS[i][1] if i > 0 else Color(0, 0, 0, 0.35)
+			style.border_color = PAPER if chosen else Color(0, 0, 0, 0.5)
+			style.set_border_width_all(4 if chosen else 1)
+			for state in ["normal", "hover", "pressed", "focus"]:
+				fields[i].add_theme_stylebox_override(state, style)
+	for i in Outline.COLORS.size():
+		var field := Button.new()
+		field.custom_minimum_size = Vector2(60 if i == 0 else 36, 36)
+		field.tooltip_text = Outline.COLORS[i][0]
+		field.text = Outline.COLORS[i][0] if i == 0 else ""
+		field.pressed.connect(func():
+			Settings.values.outline = i
+			Outline.refresh()
+			Settings.save_settings()
+			mark.call())
+		fields.append(field)
+		box.add_child(field)
+	mark.call()
+	_row(parent, "Enemy outline", box)
 
 
 func _check(parent: Control, text: String, key: String) -> void:

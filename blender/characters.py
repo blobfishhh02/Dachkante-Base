@@ -1,19 +1,23 @@
-"""Spieler-Skins -> models/characters/<name>.glb (mit den Animationen der NPCs).
+"""Spieler-Skins -> models/characters/<name>.glb, geriggt und mit den Animationen der NPCs.
 
-Jede Figur ist die NPC-Grundfigur plus Zubehoer, das an den Gelenken haengt.
+Jede Figur ist die NPC-Grundfigur plus Zubehoer und Haenden mit einzelnen Fingern. Am Ende wird
+daraus ein einziges Netz an einem Skelett: Hips, Torso, Head, Arm/Forearm/Hand, die Finger
+(Thumb, Index, Middle, Ring, Pinky, je zwei Glieder) und Leg/Shin, jeweils mit L oder R.
+Aufruf ohne Fenster: blender -b --python blender/characters.py
 """
 import math
 import os
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Matrix, Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(sys._getframe().f_code.co_filename)))
 npc = {"__name__": "bibliothek"}
 _path = os.path.join(ROOT, "blender", "npc.py")
 exec(compile(open(_path, encoding="utf-8").read(), _path, "exec"), npc)
 lib, Builder, loft = npc["lib"], npc["Builder"], npc["loft"]
+import hands
 
 lib.PALETTE.update({
     "suit_white": ((0.93, 0.94, 0.96), 0.55, 0.0, 0.0),
@@ -127,7 +131,7 @@ def penguin(parts):
     add(parts, "Hips", "po", bottom)
     for side, x in (("L", -1), ("R", 1)):
         add(parts, "Forearm" + side, "flosse", lambda b, x=x: loft(
-            b, [(0.78, x * 0.31, 0.01, 0.035, 0.09), (0.95, x * 0.31, 0, 0.065, 0.15), (1.16, x * 0.285, 0, 0.11, 0.13)], "black"))
+            b, [(0.90, x * 0.31, 0.0, 0.085, 0.10), (0.98, x * 0.31, 0, 0.085, 0.15), (1.16, x * 0.285, 0, 0.11, 0.13)], "black"))
         add(parts, "Shin" + side, "fuss", lambda b, x=x: b.box((x * 0.1, 0.13, 0.03), (0.19, 0.2, 0.05), "orange"))
 
 
@@ -210,12 +214,11 @@ def scientist(parts):
     add(parts, "Hips", "schoss", lambda b: coat_tails(b, "suit_white", 0.56))
     for side, x in (("L", -1), ("R", 1)):
         add(parts, "Forearm" + side, "handschuh", lambda b, x=x: loft(
-            b, [(0.808, x * 0.308, 0.01, 0.056, 0.088), (0.87, x * 0.308, 0.008, 0.072, 0.102),
-                (0.935, x * 0.305, 0.005, 0.072, 0.09)], "glove_blue"))
+            b, [(0.90, x * 0.306, 0.005, 0.082, 0.092), (0.945, x * 0.304, 0.005, 0.082, 0.092)], "glove_blue"))
 
 
 def look(**values):
-    return {"top": "plain", "hair_style": "buzz", **values}
+    return {"top": "plain", "hair_style": "buzz", "rigged": True, **values}
 
 
 # Name: (Grundfigur, Zubehoer)
@@ -230,17 +233,136 @@ CHARACTERS = {
                      trousers="robot", shoes="robot_dark", sole="black"), robot),
     "ninja": (look(skin="skin", hair="hair_black", shirt="ninja", trim="ninja_red", trousers="ninja",
                    shoes="black", sole="black"), ninja),
-    "wissenschaftler": (look(skin="skin_light", hair="hair_grey", hair_style="bald", shirt="suit_white",
+    "wissenschaftler": (look(skin="skin_light", hand="glove_blue", hair="hair_grey", hair_style="bald", shirt="suit_white",
                              trim="suit_white", trousers="stone_dark", shoes="leather", sole="black"), scientist),
 }
+
+
+WRIST = (0.306, 0.005, 0.905)
+
+
+def add_hands(parts, material):
+    """Haende in Ruhe: Finger nach unten, Handflaeche zum Koerper, Daumen nach vorne."""
+    for side, s in (("L", -1), ("R", 1)):
+        frame = Matrix(((0, 0, s), (-s, 0, 0), (0, -1, 0)))      # Spalten: quer, Fingerrichtung, Handruecken
+        for piece in hands.pieces(frame, (s * WRIST[0], WRIST[1], WRIST[2]), side, hands.FLAT, hands.THUMB_FLAT):
+            b = Builder(piece.name + side)
+            b.box(piece.center, piece.size, material, piece.rot)
+            parent = parts[(piece.parent or "Forearm") + side]
+            parts[piece.name + side] = b.build(parent=parent, origin=piece.base)
 
 
 def build(name):
     variant, decorate = CHARACTERS[name]
     parts = npc["build"](variant)
+    add_hands(parts, variant.get("hand", variant["skin"]))
     bpy.context.view_layer.update()
     decorate(parts)
+    bpy.context.view_layer.update()
     return parts
+
+
+# Wohin ein Knochen ohne Nachfolger zeigt.
+TIPS = {"Head": (0, 0, 0.32), "Hips": (0, 0, 0.1), "Torso": (0, 0, 0.45)}
+CHAIN = {"Arm": "Forearm", "Forearm": "Hand", "Leg": "Shin"}
+
+
+def rig(name, parts):
+    """Aus den einzelnen Teilen wird ein Netz an einem Skelett. Jedes Teil haengt fest an seinem Knochen."""
+    heads = {part: obj.matrix_world.translation.copy() for part, obj in parts.items()}
+    parents = {part: next((p for p, o in parts.items() if o == obj.parent), None) for part, obj in parts.items()}
+    armature = bpy.data.objects.new(name, bpy.data.armatures.new(name))
+    bpy.context.scene.collection.objects.link(armature)
+    bpy.context.view_layer.objects.active = armature
+    bpy.ops.object.mode_set(mode="EDIT")
+    for part, head in heads.items():
+        bone = armature.data.edit_bones.new(part)
+        bone.head = head
+        base, side = part[:-1], part[-1]
+        if part in TIPS:
+            tip = head + Vector(TIPS[part])
+        elif base in CHAIN:
+            tip = heads[CHAIN[base] + side]
+        elif base == "Shin":
+            tip = head - Vector((0, 0, 0.45))
+        elif base == "Hand":
+            tip = heads["Middle1" + side]
+        elif base.endswith("1"):
+            tip = heads[base[:-1] + "2" + side]
+        else:                                    # letztes Fingerglied: gerade weiter
+            before = heads[base[:-1] + "1" + side]
+            tip = head + (head - before).normalized() * 0.04
+        bone.tail = tip
+    for part, parent in parents.items():
+        if parent:
+            armature.data.edit_bones[part].parent = armature.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.get("fertig")]
+    for obj in meshes:
+        owner = obj
+        while owner not in parts.values():       # Zubehoer gehoert zum Knochen seines Gelenks
+            owner = owner.parent
+        part = next(p for p, o in parts.items() if o == owner)
+        obj.vertex_groups.new(name=part).add(range(len(obj.data.vertices)), 1.0, "REPLACE")
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in meshes:
+        obj.select_set(True)
+    body = parts["Hips"]
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    bpy.ops.object.join()
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    body.name = body.data.name = name + "_Koerper"
+    body["fertig"] = True
+    body.parent = armature
+    body.modifiers.new("Skelett", "ARMATURE").object = armature
+    return armature
+
+
+def animate(armature):
+    """Die Bewegungen der NPCs als Aktionen des Skeletts, je eine NLA-Spur."""
+    bones = armature.pose.bones
+    rest = {b.name: b.bone.matrix_local.to_3x3() for b in bones}
+    for b in bones:
+        b.rotation_mode = "QUATERNION"
+    armature.animation_data_create()
+    for name, length in npc["ANIMATIONS"].items():
+        action = bpy.data.actions.new(f"{armature.name}_{name}")
+        armature.animation_data.action = action
+        step = 1 if length <= 45 else 3
+        last = {}
+        for frame in range(0, length + 1, step):
+            rotations, up = npc["pose"](name, frame / length)
+            for b in bones:
+                base = b.name[:-1]
+                if base[:-1] in hands.FINGERS:   # locker gekruemmt
+                    side = -1 if b.name.endswith("L") else 1
+                    turn = Matrix.Rotation(side * (0.3 if base.endswith("1") else 0.45), 3, "Y")
+                else:
+                    turn = Euler(rotations.get(b.name, (0, 0, 0))).to_matrix()
+                q = (rest[b.name].inverted() @ turn @ rest[b.name]).to_quaternion()
+                if b.name in last and q.dot(last[b.name]) < 0:
+                    q.negate()
+                last[b.name] = b.rotation_quaternion = q
+                b.keyframe_insert("rotation_quaternion", frame=frame + 1)
+            bones["Hips"].location = rest["Hips"].inverted() @ Vector((0, 0, up))
+            bones["Hips"].keyframe_insert("location", frame=frame + 1)
+        armature.animation_data.action = None
+        track = armature.animation_data.nla_tracks.new()
+        track.name = name
+        strip = track.strips.new(name, 1, action)
+        if action.slots and not strip.action_slot:
+            strip.action_slot = action.slots[0]
+        track.mute = True
+    for b in bones:
+        b.matrix_basis = Matrix()
+
+
+def reset():
+    npc["reset"]()
+    for armature in list(bpy.data.armatures):
+        bpy.data.armatures.remove(armature)
 
 
 def main():
@@ -248,22 +370,22 @@ def main():
     os.makedirs(out, exist_ok=True)
     bpy.context.scene.render.fps = 30
     for name in CHARACTERS:
-        npc["reset"]()
-        npc["animate"](build(name), False, "")
+        reset()
+        animate(rig(name, build(name)))
+        for track in bpy.data.objects[name].animation_data.nla_tracks:
+            track.mute = False
         bpy.ops.object.select_all(action="SELECT")
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, name + ".glb"), export_format="GLB",
                                   use_selection=True, export_animation_mode="NLA_TRACKS")
 
-    # Alle nebeneinander zum Ansehen.
-    npc["reset"]()
-    scene = bpy.context.scene
+    # Alle nebeneinander zum Ansehen und Animieren.
+    reset()
     for i, name in enumerate(CHARACTERS):
-        parts = build(name)
-        root = bpy.data.objects.new(name, None)
-        scene.collection.objects.link(root)
-        root.location = ((i - (len(CHARACTERS) - 1) / 2) * 0.9, 0, 0)
-        root.rotation_euler.z = math.radians(165)
-        parts["Hips"].parent = root
+        armature = rig(name, build(name))
+        animate(armature)
+        armature.location = ((i - (len(CHARACTERS) - 1) / 2) * 0.9, 0, 0)
+        armature.rotation_euler.z = math.radians(165)
+        armature.show_in_front = True
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "blender", "characters.blend"))
     return {"characters": list(CHARACTERS)}

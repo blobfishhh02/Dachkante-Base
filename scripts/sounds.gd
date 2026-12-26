@@ -1,6 +1,18 @@
 extends RefCounted
 ## Die Geraeusche des Spiels: kurze, zurueckhaltende Aufnahmen aus res://sounds/.
 
+const Settings := preload("res://scripts/settings.gd")
+
+# Regler im Menue "Sound": welche Geraeusche zu welchem gehoeren.
+const GROUPS := {
+	"volume_weapons": ["pistole", "sniper", "messer", "leer", "mag_raus", "mag_rein", "schlitten",
+		"sniper_mag_raus", "sniper_mag_rein", "kammer"],
+	"volume_hits": ["treffer", "kill", "zerplatzen"],
+	"volume_rewards": ["combo", "powerup"],
+	"volume_movement": ["schritt", "sprung", "doppelsprung", "landen", "haken", "dash", "wandsprung", "stampfer",
+			"wind", "rutschen"],
+}
+
 # Art -> Fassungen. Die Dateien liegen in res://sounds/, Herkunft in sounds/QUELLEN.md. Lautstaerke
 # und Zuschnitt stecken schon in den Dateien.
 const KINDS := {
@@ -38,7 +50,20 @@ static func get_loop(kind: String) -> AudioStreamWAV:
 	return _cache[kind]
 
 
-static func play(parent: Node, kind: String, position: Variant = null, volume_db := 0.0) -> void:
+## Eingestellte Lautstaerke eines Geraeuschs, 0 bis 1.
+static func volume(kind: String) -> float:
+	var result: float = Settings.values.volume / 100.0
+	for key: String in GROUPS:
+		if kind in GROUPS[key]:
+			result *= Settings.values[key] / 100.0
+	return clampf(result, 0.0, 1.0)
+
+
+## Gibt den Abspieler zurueck, oder null, wenn das Geraeusch stumm gestellt ist.
+static func play(parent: Node, kind: String, position: Variant = null, volume_db := 0.0) -> Node:
+	var level := volume(kind)
+	if level <= 0.0:
+		return null
 	var player: Node
 	if position == null:
 		player = AudioStreamPlayer.new()
@@ -48,6 +73,7 @@ static func play(parent: Node, kind: String, position: Variant = null, volume_db
 		player.volume_db = volume_db
 		player.unit_size = 14.0
 		player.max_distance = 260.0
+	player.volume_db += linear_to_db(level)
 	player.stream = get_stream(kind, randi() % int(KINDS[kind]))
 	player.pitch_scale = randf_range(0.96, 1.04)
 	player.finished.connect(player.queue_free)
@@ -55,3 +81,4 @@ static func play(parent: Node, kind: String, position: Variant = null, volume_db
 	if position != null:
 		player.global_position = position
 	player.play()
+	return player

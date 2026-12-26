@@ -70,6 +70,9 @@ is up wins. A kill gives 100 points plus your current trick combo, with
 bonuses for headshots, quickscopes, 360s and so on. Staying on the ground for 3.5 seconds without a
 kill, or dying, loses the combo. The Desert Eagle needs two hits, the sniper one.
 
+Enemies you can see have a colored outline; pick the color (or turn it off) under **Settings >
+General**. Their name shows only while you have a clear line of sight.
+
 ## Online relay
 
 `api/relay.js` is a Vercel Function that only passes WebSocket messages between the host and its
@@ -88,6 +91,12 @@ what floats above it; it recharges after 20 seconds and offers the next one.
 - **X-Ray** (10 s): other players glow red through walls.
 - **Silent Aim** (10 s or 2 kills): shots hit the enemy you can see, without aiming exactly.
 - **Flight** (15 s): fly where you look, Space up, Ctrl down.
+
+## Characters
+
+`blender/characters.py` builds the player characters as one mesh on a skeleton with hands and fingers
+(run `blender -b --python blender/characters.py`). `scripts/body_pose.gd` puts both hands on the
+weapon with inverse kinematics, `scripts/avatar.gd` hangs the hit zones on the bones.
 
 ## Code
 

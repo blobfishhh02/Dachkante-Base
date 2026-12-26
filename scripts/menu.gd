@@ -55,6 +55,7 @@ var _angle := 0.6
 var _message := ""
 var _preview: Node3D
 var _skin_weapon := 0
+var _skin_scroll := 0
 var _font: Font
 var _font_bold: Font
 
@@ -455,22 +456,53 @@ func _build_skins() -> void:
 		button.disabled = i == _skin_weapon
 	var row := HBoxContainer.new()
 	_box.add_child(row)
+	var key: String = Skins.KEYS[_skin_weapon]
+	var chosen := clampi(Settings.values[key], 0, Skins.count(_skin_weapon + 1) - 1)
+	# 34 Eintraege: die Liste scrollt und bleibt beim Neuaufbau an ihrer Stelle.
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(300, 480)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	row.add_child(scroll)
 	var list := GridContainer.new()
 	list.columns = 1
-	row.add_child(list)
-	var key: String = Skins.KEYS[_skin_weapon]
-	for i in Skins.LIST.size():
-		var button := _button(Skins.LIST[i][0], func():
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var selected: Button
+	for i in Skins.count(_skin_weapon + 1):
+		var button := _button(Skins.skin_name(_skin_weapon + 1, i), func():
+			_skin_scroll = scroll.scroll_vertical
 			Settings.values[key] = i
 			Settings.save_settings()
 			weapons.apply_skins()
 			game.update_look()
 			show_screen(Screen.SKINS), list)
-		button.custom_minimum_size.x = 220
-		if Settings.values[key] == i:
+		button.custom_minimum_size.x = 260
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.mouse_filter = Control.MOUSE_FILTER_PASS      # am Handy ueber die Knoepfe wischen
+		if chosen == i:
 			_mark(button)
-	row.add_child(_make_preview(_skin_weapon + 1, Settings.values[key]))
-	_button("Back", func(): show_screen(_back_to)).grab_focus()
+			selected = button
+	var side := VBoxContainer.new()
+	row.add_child(side)
+	side.add_child(_make_preview(_skin_weapon + 1, chosen))
+	var text := Label.new()
+	text.text = Skins.description(_skin_weapon + 1, chosen)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(520, 0)
+	text.add_theme_color_override("font_color", GREY)
+	side.add_child(text)
+	_button("Back", func(): show_screen(_back_to))
+	selected.grab_focus.call_deferred()
+	_restore_scroll.call_deferred(scroll, selected)
+
+
+## Die Liste erst setzen, wenn die Groessen feststehen.
+func _restore_scroll(scroll: ScrollContainer, selected: Button) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(scroll) and is_instance_valid(selected):
+		scroll.scroll_vertical = _skin_scroll
+		scroll.ensure_control_visible(selected)
 
 
 func _open_character() -> void:
@@ -508,7 +540,10 @@ func _build_character() -> void:
 func _make_preview(weapon: int, skin: int) -> Control:
 	var model: Node3D = load("res://models/weapons/%s.glb" % Weapons.DATA[weapon].model).instantiate()
 	Avatar.hide_hands(model)
-	Skins.apply(model, skin)
+	Skins.apply(model, skin, weapon)
+	var fx := Skins.Fx.driver(model)
+	if fx:
+		fx.demo = true        # Schuss- und Schlageffekte in der Vorschau vorfuehren
 	model.position.z = [0.09, 0.27, 0.11][weapon - 1]
 	var distance: float = [0.72, 2.6, 0.78][weapon - 1]
 	var height: float = [0.08, 0.08, 0.08][weapon - 1]

@@ -98,6 +98,11 @@ what floats above it; it recharges after 20 seconds and offers the next one.
 (run `blender -b --python blender/characters.py`). `scripts/body_pose.gd` puts both hands on the
 weapon with inverse kinematics, `scripts/avatar.gd` hangs the hit zones on the bones.
 
+## Weapon skins
+
+Skins 1 to 9 are color patterns for every weapon. After them each weapon has 25 skins with their own
+model and effects: models in `blender/skins_*.py`, effects in `scripts/skins/`.
+
 ## Code
 
 Code comments, node names and file names are in German.

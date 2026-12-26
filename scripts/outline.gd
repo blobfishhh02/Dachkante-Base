@@ -86,6 +86,8 @@ static func add_to(node: Node) -> Array[MeshInstance3D]:
 	refresh()
 	var result: Array[MeshInstance3D] = []
 	for source: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if _is_glow(source):
+			continue
 		var copy := MeshInstance3D.new()
 		copy.name = NODE
 		copy.mesh = _smoothed(source.mesh)
@@ -97,6 +99,19 @@ static func add_to(node: Node) -> Array[MeshInstance3D]:
 			copy.skeleton = copy.get_path_to(source.get_node(source.skeleton))
 		result.append(copy)
 	return result
+
+
+## Leuchteffekte der Waffen-Skins (Muendungsfeuer, Strahlen, Durchsichtiges) bekommen keinen Umriss.
+static func _is_glow(source: MeshInstance3D) -> bool:
+	if not source.mesh or source.mesh is PrimitiveMesh:
+		return true
+	for i in source.mesh.get_surface_count():
+		var material := source.get_active_material(i)
+		if material is ShaderMaterial and material.shader.code.contains("ALPHA"):
+			return true
+		if material is BaseMaterial3D and material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			return true
+	return false
 
 
 ## Die Modelle haben harte Kanten; auseinandergeschobene Flaechen liessen an den Ecken Luecken. Darum

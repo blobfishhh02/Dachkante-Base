@@ -14,6 +14,7 @@ const Sounds := preload("res://scripts/sounds.gd")
 const Training := preload("res://scripts/training.gd")
 const Maps := preload("res://scripts/maps.gd")
 const Powerups := preload("res://scripts/powerups.gd")
+const MoveSounds := preload("res://scripts/move_sounds.gd")
 const Touch := preload("res://scripts/touch.gd")
 const BARRIER_AT := 100.0       # hinter den Hausfronten am Rand (90), auf deren Daechern
 const BARRIER_HEIGHT := 400.0
@@ -58,6 +59,9 @@ func _ready() -> void:
 	add_child(combo)
 	add_child(game)
 	Sounds.warm_up()
+	var steps := MoveSounds.new()
+	steps.player = player
+	add_child(steps)
 	var hud := Hud.new()
 	hud.player = player
 	hud.weapons = weapons

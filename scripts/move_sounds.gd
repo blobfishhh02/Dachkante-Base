@@ -8,18 +8,15 @@ const STEP_LENGTH := 2.7       # Meter je Schritt
 
 var player: Player
 
-var _wind: AudioStreamPlayer
 var _slide: AudioStreamPlayer
 var _walked := 0.0
 var _grounded := true
 var _fall := 0.0
-var _last_state := 0
 var _last_position := Vector3.ZERO
 
 
 func _ready() -> void:
 	process_physics_priority = 20     # nach dem Spieler
-	_wind = _loop("wind")
 	_slide = _loop("rutschen")
 	player.trick.connect(_on_trick)
 
@@ -50,8 +47,6 @@ func _physics_process(delta: float) -> void:
 	var floored := player.is_on_floor()
 
 	if active:
-		if state != _last_state and (state == Player.State.SWING or state == Player.State.ZIP):
-			Sounds.play(self, "haken")
 		if floored and not _grounded and _fall > 7.0:
 			Sounds.play(self, "landen", null, clampf((_fall - 18.0) * 0.3, -6.0, 3.0))
 		elif _grounded and not floored and player.velocity.y > 4.0 and not player.flying:
@@ -65,12 +60,7 @@ func _physics_process(delta: float) -> void:
 			_walked = STEP_LENGTH * 0.6      # der erste Schritt nach der Landung kommt bald
 	_grounded = floored
 	_fall = maxf(0.0, -player.velocity.y)
-	_last_state = state
 
-	# Fahrtwind ab etwa 11 m/s, je schneller desto lauter und heller.
-	var rush := clampf((speed - 11.0) / 30.0, 0.0, 1.0)
-	_fade(_wind, rush * 0.9, delta)
-	_wind.pitch_scale = 0.85 + rush * 0.5
 	_fade(_slide, clampf(speed / 14.0, 0.0, 1.0) if active and state == Player.State.SLIDE else 0.0,
 			delta)
 

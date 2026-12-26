@@ -39,12 +39,15 @@ const KNIFE_THRUST := [Vector3(0.05, -0.13, -0.66), Vector3(-0.3, 0.16, -0.94), 
 const KNIFE_TILT := 0.65      # Klinge samt Faust mit der scharfen Seite nach vorne gekippt (Bogenmass)
 const LEFT_HAND_REST := Vector3(-0.215, -0.255, -0.52)   # etwas hinter der Schlagbahn
 # Nachladen: in diesem Anteil der Zeit erklingt welches Geraeusch.
-const RELOAD_SOUNDS := {PISTOL: [[0.08, "mag_raus"], [0.62, "mag_rein"], [0.8, "schlitten"]],
-	SNIPER: [[0.1, "mag_raus"], [0.6, "mag_rein"], [0.82, "schlitten"]]}
+const RELOAD_SOUNDS := {PISTOL: [[0.08, "mag_raus"], [0.62, "mag_rein"], [0.78, "schlitten"]],
+	SNIPER: [[0.12, "sniper_mag_raus"], [0.6, "sniper_mag_rein"], [0.76, "kammer"]]}
 # Haltung beim Nachladen [Position, Drehung]: nur etwas nach vorn und unten rechts am Rand,
 # damit die Bildmitte frei bleibt.
 const RELOAD_POSE := {PISTOL: [Vector3(0.24, -0.155, -0.5), Vector3(0.32, 0.45, 0.4)],
 	SNIPER: [Vector3(0.36, -0.235, -0.44), Vector3(0.2, -0.02, 0.5)]}
+const BOLT_AXIS := Vector3(0, 0.066, 0)     # Drehpunkt der Kammer im Sniper-Modell
+const BOLT_TRAVEL := 0.072
+const BOLT_LIFT := 0.6
 const HEAVY_DAMAGE := 70
 const BACKSTAB_DAMAGE := 100
 const KNIFE_RANGE := 2.4
@@ -462,6 +465,8 @@ func _move_parts(bolt: float) -> void:
 		magazine = down * out * 0.45
 		hand = at_magazine * (smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.64, 0.8, t))) + magazine
 		parts.Magazin.visible = not reloading or t < 0.3 or t > 0.42
-		parts.Kammer.position = Vector3(0, 0.022, 0.075) * bolt
+		# Erst den Stengel hochdrehen, dann die Kammer gerade nach hinten ziehen.
+		parts.Kammer.position = BOLT_AXIS + Vector3(0, 0, BOLT_TRAVEL * smoothstep(0.3, 1.0, bolt))
+		parts.Kammer.rotation.z = BOLT_LIFT * smoothstep(0.0, 0.35, bolt)
 	parts.Magazin.position = magazine if reloading else Vector3.ZERO
 	parts.Linke.position = hand if reloading else Vector3.ZERO

@@ -123,9 +123,13 @@ def sniper():
             w.box((x, y, 0.042), (0.002, 0.032, 0.012), "tire")
     w.build()
     k = Builder("Kammer")
-    k.beam((0.026, -0.03, 0.06), (0.085, -0.05, 0.035), 0.012, "metal")    # Kammerstengel
-    k.box((0.088, -0.052, 0.033), (0.026, 0.026, 0.026), "metal")
-    k.build()
+    # Verschlussstange: steckt im Gehaeuse und bleibt beim Zurueckziehen darin stecken. Der Stengel
+    # beginnt in ihrer Mitte, so haengt er nie in der Luft.
+    k.cyl((0, 0.005, 0.066), 0.016, 0.18, "metal", seg=10, axis="Y")
+    k.cyl((0, -0.087, 0.066), 0.012, 0.008, "trim_dark", seg=10, axis="Y")
+    k.beam((0.0, -0.03, 0.066), (0.082, -0.048, 0.04), 0.013, "metal")     # Kammerstengel
+    k.box((0.088, -0.05, 0.037), (0.027, 0.027, 0.027), "metal")
+    k.build(origin=(0, 0, 0.066))            # Drehachse = Mitte der Stange
     m = Builder("Magazin")
     m.box((0, 0.12, -0.045), (0.038, 0.09, 0.095), "w_accent")
     m.box((0, 0.12, -0.096), (0.044, 0.098, 0.012), "trim_dark")
